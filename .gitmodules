@@ -1,0 +1,6 @@
+[submodule "infra/traefik"]
+	path = infra/traefik
+	url = https://github.com/mamahoos/infra-traefik.git
+[submodule "infra/postgres"]
+	path = infra/postgres
+	url = https://github.com/mamahoos/infra-postgres.git
