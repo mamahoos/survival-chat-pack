@@ -23,6 +23,7 @@
   },
   "enable_client_well_known_lookups": false,
   "element_call": {
-    "disable": true
+    "disable": false,
+    "use_exclusively": false
   }
 }

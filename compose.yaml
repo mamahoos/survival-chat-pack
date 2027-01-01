@@ -1,7 +1,10 @@
-# survival-chat-pack — Element Web + Synapse
+# survival-chat-pack — Element Web + Synapse + VoIP (coturn + LiveKit)
 # Images: matrixdotorg/synapse:v1.167.1  |  vectorim/element-web:v1.12.38
+#         livekit/livekit-server:v1.14.1 | ghcr.io/element-hq/lk-jwt-service:0.11.0
+#         coturn/coturn:4.6.2
 # Reverse proxy: join infra_proxy_net, origin HTTP :80 (Traefik entrypoint web).
 # Database: join infra_db_net, talk to container infra-postgres.
+# TURN/LiveKit media UDP is published on the host — never through the CDN.
 #
 # Sources:
 #   https://hub.docker.com/r/matrixdotorg/synapse
@@ -22,6 +25,8 @@ services:
       - synapse-data:/data
       - ./synapse/runtime/homeserver.yaml:/data/homeserver.yaml:ro
       - ./synapse/log.config:/data/log.config:ro
+      - ./voip/runtime/turn_shared_secret:/data/turn_shared_secret:ro
+      - ./voip/runtime/lk-jwt-service-registration.yaml:/data/lk-jwt-service-registration.yaml:ro
     networks:
       - infra_proxy_net
       - infra_db_net
@@ -76,6 +81,70 @@ services:
       timeout: 5s
       retries: 5
       start_period: 10s
+
+  livekit:
+    image: livekit/livekit-server:${LIVEKIT_VERSION:-v1.14.1}
+    container_name: survival-livekit
+    restart: unless-stopped
+    command: ["--config", "/etc/livekit.yaml"]
+    volumes:
+      - ./voip/runtime/livekit.yaml:/etc/livekit.yaml:ro
+    networks:
+      - infra_proxy_net
+    ports:
+      - "7881:7881/tcp"
+      - "50100-50200:50100-50200/udp"
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.livekit-sfu.rule=Host(`${RTC_HOST:-rtc.example.com}`) && PathPrefix(`/livekit/sfu`)
+      - traefik.http.routers.livekit-sfu.entrypoints=web
+      - traefik.http.routers.livekit-sfu.middlewares=survival-https-proto,rtc-sfu-strip
+      - traefik.http.routers.livekit-sfu.service=livekit
+      - traefik.http.services.livekit.loadbalancer.server.port=7880
+      - traefik.http.middlewares.survival-https-proto.headers.customrequestheaders.X-Forwarded-Proto=https
+      - traefik.http.middlewares.rtc-sfu-strip.stripprefix.prefixes=/livekit/sfu
+    depends_on:
+      lk-jwt:
+        condition: service_started
+
+  lk-jwt:
+    image: ghcr.io/element-hq/lk-jwt-service:${LK_JWT_VERSION:-0.11.0}
+    container_name: survival-lk-jwt
+    restart: unless-stopped
+    environment:
+      LIVEKIT_URL: wss://${RTC_HOST:-rtc.example.com}/livekit/sfu
+      LIVEKIT_KEY: lk-jwt-service
+      LIVEKIT_SECRET_FROM_FILE: /secrets/livekit_secret
+      LIVEKIT_HS_SERVER_NAME: ${SYNAPSE_SERVER_NAME:-matrix.example.com}
+      LIVEKIT_AS_REGISTRATION_FILE: /secrets/lk-jwt-service-registration.yaml
+      LIVEKIT_CS_API_URL_OVERRIDES: ${SYNAPSE_SERVER_NAME:-matrix.example.com}=http://synapse:8008
+    volumes:
+      - ./voip/runtime/livekit_secret:/secrets/livekit_secret:ro
+      - ./voip/runtime/lk-jwt-service-registration.yaml:/secrets/lk-jwt-service-registration.yaml:ro
+    networks:
+      - infra_proxy_net
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.lk-jwt.rule=Host(`${RTC_HOST:-rtc.example.com}`) && PathPrefix(`/livekit/jwt`)
+      - traefik.http.routers.lk-jwt.entrypoints=web
+      - traefik.http.routers.lk-jwt.middlewares=survival-https-proto,rtc-jwt-strip
+      - traefik.http.routers.lk-jwt.priority=20
+      - traefik.http.routers.lk-jwt.service=lk-jwt
+      - traefik.http.services.lk-jwt.loadbalancer.server.port=8080
+      - traefik.http.middlewares.survival-https-proto.headers.customrequestheaders.X-Forwarded-Proto=https
+      - traefik.http.middlewares.rtc-jwt-strip.stripprefix.prefixes=/livekit/jwt
+    depends_on:
+      synapse:
+        condition: service_healthy
+
+  coturn:
+    image: coturn/coturn:${COTURN_VERSION:-4.6.2}
+    container_name: survival-coturn
+    restart: unless-stopped
+    network_mode: host
+    command: ["-c", "/etc/turnserver.conf"]
+    volumes:
+      - ./voip/runtime/turnserver.conf:/etc/turnserver.conf:ro
 
 networks:
   infra_proxy_net:

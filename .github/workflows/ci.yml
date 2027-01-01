@@ -69,6 +69,12 @@ jobs:
             exit 1
           fi
           python3 -c 'import json; json.load(open("element/runtime/config.json"))'
+          test -s voip/runtime/livekit.yaml
+          test -s voip/runtime/turnserver.conf
+          if grep -q '__LIVEKIT_SECRET__' voip/runtime/livekit.yaml; then
+            echo "leftover voip placeholder" >&2
+            exit 1
+          fi
 
       - name: Pack dry-run
         run: ./scripts/pack.sh ci

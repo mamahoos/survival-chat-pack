@@ -1,5 +1,11 @@
 {
   "m.homeserver": {
     "base_url": "__PUBLIC_BASEURL_STRIPPED__"
-  }
+  },
+  "org.matrix.msc4143.rtc_foci": [
+    {
+      "type": "livekit",
+      "livekit_service_url": "__LIVEKIT_JWT_URL__"
+    }
+  ]
 }

@@ -4,6 +4,8 @@ synapse/runtime/*
 !synapse/runtime/.gitkeep
 element/runtime/*
 !element/runtime/.gitkeep
+voip/runtime/*
+!voip/runtime/.gitkeep
 
 # Media / signing-key backups produced by scripts
 backups/**/*.tar

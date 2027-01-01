@@ -1,0 +1,20 @@
+# LiveKit SFU — rendered to voip/runtime/livekit.yaml
+# Source: https://github.com/element-hq/lk-jwt-service/blob/v0.11.0/docs/deployment.md
+port: 7880
+rtc:
+  tcp_port: 7881
+  port_range_start: 50100
+  port_range_end: 50200
+  # Docker cannot STUN-discover the VPS IPv4 reliably; pin it.
+  use_external_ip: false
+  node_ip: __PUBLIC_IP__
+keys:
+  lk-jwt-service: __LIVEKIT_SECRET__
+room:
+  auto_create: false
+webhook:
+  api_key: lk-jwt-service
+  urls:
+    - http://lk-jwt:8080/sfu_webhook
+logging:
+  level: info

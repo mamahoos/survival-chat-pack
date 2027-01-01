@@ -55,6 +55,7 @@ main() {
     --exclude='./.env'
     --exclude='./synapse/runtime/homeserver.yaml'
     --exclude='./element/runtime/*.json'
+    --exclude='./voip/runtime/*'
   )
   local epoch=""
   if epoch="$(git -C "$ROOT_DIR" log -1 --format=%ct 2>/dev/null)" && [[ -n "$epoch" ]]; then
@@ -70,8 +71,11 @@ main() {
   _require_member "$listing" './infra/postgres/compose.yaml'
   _require_member "$listing" './compose.yaml'
   _require_member "$listing" './.env.example'
+  _require_member "$listing" './voip/livekit.yaml.tmpl'
   _forbid_member "$listing" './.env'
   _forbid_member "$listing" './synapse/runtime/homeserver.yaml'
+  _forbid_member "$listing" './voip/runtime/turn_shared_secret'
+  _forbid_member "$listing" './voip/runtime/livekit_secret'
 
   (
     cd "$dist"
