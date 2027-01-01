@@ -43,6 +43,5 @@ That tarball is the pack artifact. This repo has no container image, so it is no
 |---|---|---|
 | `ci.yml` | PR and push to `main` | shellcheck, `compose config`, ansible syntax, render |
 | `release.yml` | tag `v*` | same validate, then GitHub Release + tarball |
-| `notify.yml` | repo events | Telegram via `mamahoos/github-workflows@v1` **only if** repo variable `TELEGRAM_NOTIFY=true` |
 
-Required for notify: secrets `TELEGRAM_TO`, `TELEGRAM_TOKEN` (same as other mamahoos repos).
+Telegram notify is **not** enabled here: `mamahoos/github-workflows` is private and a caller workflow fails at graph-load if Actions access is not granted, even when the job is skipped. To enable it later, copy the caller from that repo’s README after Settings → Actions → Access on `github-workflows`.
