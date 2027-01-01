@@ -40,12 +40,14 @@ Compose never deletes volumes.
 
 ## Before an outage
 
+Full procedure: [outage.md](outage.md).
+
 ```bash
-./scripts/prepull.sh
+./scripts/save-images.sh
 ./scripts/backup.sh
 ```
 
-On the outage, do not `compose pull`. Only `up -d` if needed.
+On the outage, do not `compose pull`. Load the tarball if needed, then `up -d`.
 
 ## Enable database dumps
 

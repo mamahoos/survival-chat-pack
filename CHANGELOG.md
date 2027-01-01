@@ -6,6 +6,13 @@ The downloadable artifact is a **GitHub Release** tarball (`survival-chat-pack-v
 
 ## [Unreleased]
 
+## [0.4.0] - 2027-01-01
+
+### Added
+
+- Outage runbook (`docs/outage.md`) and ArvanCloud CDN cookbook (`docs/arvan-cdn.md`).
+- `images.txt` plus `prepull` / `save-images` / `load-images` for an air-gapped Docker load.
+
 ## [0.3.0] - 2027-01-01
 
 ### Added
