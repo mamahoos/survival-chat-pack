@@ -66,4 +66,4 @@ Telegram notify is **not** enabled: `mamahoos/github-workflows` is private and a
 
 Branch protection is unavailable on a private repo without GitHub Pro. CI still runs; merge is not auto-blocked.
 
-Dependabot opens weekly PRs for GitHub Actions, Compose image tags, and submodule pins.
+Dependabot opens weekly PRs for GitHub Actions and submodule pins. Image tags live in `.env.example` / `compose.yaml`; Dependabot's docker ecosystem needs a Dockerfile and does not apply.
