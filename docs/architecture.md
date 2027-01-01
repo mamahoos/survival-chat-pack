@@ -1,6 +1,6 @@
 # Architecture
 
-`survival-chat-pack` is a two-container Compose stack: Synapse (homeserver) and Element Web (client). It attaches to existing `infra-traefik` and `infra-postgres` networks. It does not own TLS, DNS, or the database engine.
+`survival-chat-pack` is a two-container Compose stack: Synapse (homeserver) and Element Web (client). Traefik and PostgreSQL are **pinned git submodules** (`infra/traefik`, `infra/postgres`). This pack does not own TLS, DNS, or the database engine.
 
 ## Data flow
 

@@ -2,9 +2,10 @@
 
 ## Prerequisites
 
+- Clone with `--recurse-submodules` (or `git submodule update --init`)
 - Docker Compose v2
-- Running `infra-traefik` (`infra_proxy_net`)
-- Running `infra-postgres` (`infra_db_net`, container name `infra-postgres`)
+- Running stack from `infra/traefik` (`infra_proxy_net`)
+- Running stack from `infra/postgres` (`infra_db_net`, container name `infra-postgres`)
 - DNS for `CHAT_HOST` and `MATRIX_HOST` pointing at this origin
 - Origin HTTP `:80` (no HTTPS redirect on Traefik)
 
@@ -46,7 +47,7 @@ On the outage, do not `compose pull`. Only `up -d` if needed.
 
 ## Enable database dumps
 
-In `infra-postgres` `.env`: `BACKUP_ENABLED=true`. Then this repo's `./scripts/backup.sh` calls `infra-postgres/scripts/backup.sh synapse`.
+In `infra/postgres` `.env`: `BACKUP_ENABLED=true`. Then `./scripts/backup.sh` calls that repo's `scripts/backup.sh synapse`.
 
 ## Traefik
 

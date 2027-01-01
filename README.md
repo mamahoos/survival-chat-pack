@@ -12,10 +12,12 @@ TLS is expected to terminate in front of the origin. This pack speaks HTTP to Tr
 - Element config + an offline hint sheet (`element/config.guide.md`)
 - Scripts: render, bootstrap DB/keys, create user, backup/restore, pre-pull, validate
 - Thin Ansible: `deploy.yml`, `prepull.yml`
+- Git submodules: `infra/traefik`, `infra/postgres`
+- CI on `main` / PRs; GitHub Release tarball on `v*` tags
 
 ## What this repo is not
 
-- Not a Traefik or PostgreSQL replacement (`infra-traefik`, `infra-postgres`)
+- Not a fork of Traefik or PostgreSQL — those stay independent; this repo **pins** them
 - Not federation, not VoIP (TURN is documented in the Synapse catalog for later)
 - Not an account-request portal (create users with `./scripts/create-user.sh`)
 
@@ -24,8 +26,10 @@ TLS is expected to terminate in front of the origin. This pack speaks HTTP to Tr
 ```
 compose.yaml
 .env.example
-element/           # config.json + well-known templates + config.guide.md
-synapse/           # homeserver.yaml (live + catalog), log.config
+infra/traefik/     # submodule mamahoos/infra-traefik
+infra/postgres/    # submodule mamahoos/infra-postgres
+element/
+synapse/
 scripts/
 ansible/
 docs/
@@ -33,15 +37,20 @@ docs/
 
 ## Quick start
 
-1. `cp .env.example .env` and set hosts + `SYNAPSE_DB_PASSWORD`
-2. Follow [docs/deploy.md](docs/deploy.md)
-3. Open `https://<CHAT_HOST>/`
+```bash
+git clone --recurse-submodules git@github.com:mamahoos/survival-chat-pack.git
+cd survival-chat-pack
+cp .env.example .env   # hosts + SYNAPSE_DB_PASSWORD
+```
+
+Then [docs/deploy.md](docs/deploy.md). Tags and CI: [docs/versioning.md](docs/versioning.md).
 
 ## Documentation
 
 - [Architecture](docs/architecture.md)
 - [Deploy](docs/deploy.md)
 - [Backup](docs/backup.md)
+- [Versioning / CI / releases](docs/versioning.md)
 - Synapse option prose (offline): [docs/offline/synapse-config-documentation.md](docs/offline/synapse-config-documentation.md)
 - Synapse option examples (in-file): `synapse/homeserver.yaml` (commented catalog at the bottom)
 

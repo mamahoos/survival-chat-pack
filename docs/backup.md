@@ -4,7 +4,7 @@ Two pieces of state:
 
 | What | Where | How |
 |---|---|---|
-| Database | `infra-postgres` volume | `infra-postgres/scripts/backup.sh synapse` (`pg_dump -Fc`) |
+| Database | `infra-postgres` volume | `infra/postgres/scripts/backup.sh synapse` (`pg_dump -Fc`) |
 | Media + signing key + secret files | volume `survival_synapse_data` | `./scripts/backup.sh` → `backups/media_*.tgz` |
 
 `./scripts/backup.sh` runs both.
