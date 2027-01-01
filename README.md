@@ -13,7 +13,7 @@ TLS is expected to terminate in front of the origin. This pack speaks HTTP to Tr
 - Scripts: render, bootstrap DB/keys, create user, backup/restore, pre-pull, validate
 - Thin Ansible: `deploy.yml`, `prepull.yml`
 - Git submodules: `infra/traefik`, `infra/postgres`
-- CI on `main` / PRs; GitHub Release tarball on `v*` tags
+- CI on `main` / PRs; the **pack** is a GitHub Release tarball on `v*` tags (not GHCR)
 
 ## What this repo is not
 
@@ -43,7 +43,7 @@ cd survival-chat-pack
 cp .env.example .env   # hosts + SYNAPSE_DB_PASSWORD
 ```
 
-Then [docs/deploy.md](docs/deploy.md). Tags and CI: [docs/versioning.md](docs/versioning.md).
+Then [docs/deploy.md](docs/deploy.md). Tags, CI, Release vs Packages: [docs/versioning.md](docs/versioning.md). Changelog: [CHANGELOG.md](CHANGELOG.md).
 
 ## Documentation
 

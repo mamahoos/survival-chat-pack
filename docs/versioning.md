@@ -1,5 +1,14 @@
 # Versioning, tags, CI, releases
 
+## Release vs Packages
+
+| GitHub thing | This repo |
+|---|---|
+| **Release** | The pack. Tag `vX.Y.Z` → tarball + `SHA256SUMS`. Download this. |
+| **Packages** (GHCR / npm) | Unused. No image is built here; Synapse and Element stay upstream images. |
+
+A GitHub Release is a versioned snapshot. GitHub Packages is a registry for containers and language libraries. This pack is the former.
+
 ## Clone
 
 ```bash
@@ -18,30 +27,43 @@ git commit -m "chore: bump infra/traefik"
 
 ## Tags
 
-Immutable SemVer: `vMAJOR.MINOR.PATCH`.
+Immutable SemVer: `vMAJOR.MINOR.PATCH`. Changelog: `CHANGELOG.md`.
 
 | Tag | Meaning |
 |---|---|
 | `v0.1.0` | First pack (Synapse + Element), no submodules in-tree |
-| `v0.2.0` | Submodules + CI + GitHub Release |
+| `v0.2.0` | Submodules + CI |
+| `v0.2.1` | Drop broken Telegram notify caller |
+| `v0.2.2` | Pack script, checksums, changelog-driven Release notes |
 
-Cut a release from a clean `main`:
+Cut a release from a clean `main` after `CHANGELOG.md` has a `## [X.Y.Z]` section:
 
 ```bash
-git tag -a v0.2.0 -m "v0.2.0: submodules and CI"
-git push origin main
-git push origin v0.2.0
+git tag -a v0.2.2 -m "v0.2.2: checksummed pack artifact"
+git push origin v0.2.2
 ```
 
-Pushing `v*` runs CI via `release.yml`, then creates a **GitHub Release** with `survival-chat-pack-<tag>.tar.gz` (source + submodule trees, no `.env`).
+Pushing `v*` runs CI via `release.yml`, then creates a **GitHub Release** with:
 
-That tarball is the pack artifact. This repo has no container image, so it is not published to GHCR (the reusable `docker-build-push` workflow does not apply).
+- `survival-chat-pack-<tag>.tar.gz` — source + submodule trees, no `.env`
+- `SHA256SUMS`
+- notes copied from `CHANGELOG.md`
+
+Build the same tarball locally:
+
+```bash
+./scripts/pack.sh v0.2.2
+```
+
+Telegram notify is **not** enabled: `mamahoos/github-workflows` is private and a caller workflow fails at graph-load if Actions access is not granted, even when the job is skipped.
 
 ## CI
 
 | Workflow | When | What |
 |---|---|---|
-| `ci.yml` | PR and push to `main` | shellcheck, `compose config`, ansible syntax, render |
-| `release.yml` | tag `v*` | same validate, then GitHub Release + tarball |
+| `ci.yml` | PR and push to `main` | actionlint, shellcheck, `compose config`, ansible syntax, render, pack dry-run |
+| `release.yml` | tag `v*` | same validate, then GitHub Release |
 
-Telegram notify is **not** enabled here: `mamahoos/github-workflows` is private and a caller workflow fails at graph-load if Actions access is not granted, even when the job is skipped. To enable it later, copy the caller from that repo’s README after Settings → Actions → Access on `github-workflows`.
+Branch protection is unavailable on a private repo without GitHub Pro. CI still runs; merge is not auto-blocked.
+
+Dependabot opens weekly PRs for GitHub Actions, Compose image tags, and submodule pins.
