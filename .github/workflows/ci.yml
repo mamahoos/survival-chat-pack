@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+
+      - name: Install shellcheck and ansible-core
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y shellcheck
+          pip install --user "ansible-core>=2.17,<2.19"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Shellcheck
+        run: shellcheck -x scripts/*.sh
+
+      - name: Compose config
+        run: docker compose --env-file .env.example config --quiet
+
+      - name: Ansible syntax
+        run: |
+          ansible-playbook --syntax-check -i ansible/inventory.ini.example ansible/deploy.yml
+          ansible-playbook --syntax-check -i ansible/inventory.ini.example ansible/prepull.yml
+
+      - name: Render config from example env
+        run: |
+          cp .env.example .env
+          sed -i 's/SYNAPSE_DB_PASSWORD=change_me/SYNAPSE_DB_PASSWORD=ci_not_a_secret/' .env
+          ./scripts/render-config.sh
+          if grep -q '__SYNAPSE_SERVER_NAME__' synapse/runtime/homeserver.yaml; then
+            echo "leftover placeholder" >&2
+            exit 1
+          fi
+          python3 -c 'import json; json.load(open("element/runtime/config.json"))'
