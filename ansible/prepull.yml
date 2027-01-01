@@ -1,0 +1,12 @@
+---
+- name: Pre-pull images (do this before an outage)
+  hosts: chat
+  gather_facts: false
+  vars:
+    pack_root: "{{ playbook_dir }}/.."
+  tasks:
+    - name: Pull compose images and alpine helper
+      ansible.builtin.command:
+        cmd: ./scripts/prepull.sh
+        chdir: "{{ pack_root }}"
+      changed_when: true

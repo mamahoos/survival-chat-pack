@@ -1,0 +1,6 @@
+# Copy to inventory.ini (gitignored if you add secrets later).
+# One host — this pack is not a fleet.
+
+[chat]
+# chat.example.com ansible_user=deploy
+localhost ansible_connection=local
