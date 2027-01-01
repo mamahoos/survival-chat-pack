@@ -1,0 +1,10 @@
+# Pinned images for an outage. No `latest`.
+# Used by scripts/prepull.sh, scripts/save-images.sh, scripts/load-images.sh
+matrixdotorg/synapse:v1.167.1
+vectorim/element-web:v1.12.38
+alpine:3.21
+livekit/livekit-server:v1.14.1
+ghcr.io/element-hq/lk-jwt-service:0.11.0
+coturn/coturn:4.6.2
+traefik:v3.3
+postgres:17-alpine

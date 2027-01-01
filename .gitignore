@@ -23,3 +23,11 @@ graphify-out/
 
 # Pack output (CI / scripts/pack.sh)
 dist/
+
+# Operator-only scratch notes
+docs/*.local.md
+
+# docker save output
+images/*.tar
+images/*.tar.sha256
+images/*.sha256

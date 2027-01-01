@@ -1,8 +1,10 @@
 # survival-chat-pack
 
+**If the internet is cut, open [docs/outage.md](docs/outage.md) first.**
+
 Self-hosted Matrix pack: **Synapse** + **Element Web** + **coturn** + **LiveKit**, meant to sit next to existing Traefik and PostgreSQL stacks.
 
-TLS is expected to terminate in front of the origin. This pack speaks HTTP to Traefik on port 80.
+TLS terminates in front of the origin (ArvanCloud CDN). This pack speaks HTTP to Traefik on port 80 and must not redirect 80 to 443.
 
 ## What this repo is
 
@@ -49,8 +51,10 @@ Then [docs/deploy.md](docs/deploy.md). Tags, CI, Release vs Packages: [docs/vers
 
 ## Documentation
 
+- [Outage kit](docs/outage.md) — start here if you are alone
 - [Architecture](docs/architecture.md)
 - [Deploy](docs/deploy.md)
+- [ArvanCloud CDN](docs/arvan-cdn.md)
 - [Voice/video](docs/voip.md)
 - [Backup](docs/backup.md)
 - [Versioning / CI / releases](docs/versioning.md)
