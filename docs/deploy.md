@@ -6,14 +6,16 @@
 - Docker Compose v2
 - Running stack from `infra/traefik` (`infra_proxy_net`)
 - Running stack from `infra/postgres` (`infra_db_net`, container name `infra-postgres`)
-- DNS for `CHAT_HOST` and `MATRIX_HOST` pointing at this origin
+- DNS for `CHAT_HOST` and `MATRIX_HOST` (CDN OK) plus `RTC_HOST` (WSS) and `TURN_HOST` (**A record to origin**, not CDN)
 - Origin HTTP `:80` (no HTTPS redirect on Traefik)
+- Firewall UDP/TCP for TURN and LiveKit — [voip.md](voip.md)
+- `.env` `PUBLIC_IP` = VPS IPv4
 
 ## First start
 
 ```bash
 cp .env.example .env
-# edit hosts, PUBLIC_BASEURL, SYNAPSE_DB_PASSWORD
+# edit hosts, PUBLIC_BASEURL, SYNAPSE_DB_PASSWORD, PUBLIC_IP, RTC_HOST, TURN_HOST
 
 ./scripts/render-config.sh
 ./scripts/bootstrap-keys.sh

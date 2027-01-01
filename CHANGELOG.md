@@ -6,6 +6,13 @@ The downloadable artifact is a **GitHub Release** tarball (`survival-chat-pack-v
 
 ## [Unreleased]
 
+## [0.3.0] - 2027-01-01
+
+### Added
+
+- Voice/video: coturn (legacy 1:1 TURN) and LiveKit + lk-jwt-service (Element Call / MatrixRTC).
+- Hosts `rtc.*` (WSS) and `turn.*` (UDP to origin). Secrets via `scripts/bootstrap-voip.sh`.
+
 ### Fixed
 
 - Dropped Dependabot `docker` updates. That ecosystem requires a Dockerfile; this pack has none.

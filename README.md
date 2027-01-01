@@ -1,12 +1,12 @@
 # survival-chat-pack
 
-Self-hosted Matrix pack: **Synapse** + **Element Web**, meant to sit next to existing Traefik and PostgreSQL stacks.
+Self-hosted Matrix pack: **Synapse** + **Element Web** + **coturn** + **LiveKit**, meant to sit next to existing Traefik and PostgreSQL stacks.
 
 TLS is expected to terminate in front of the origin. This pack speaks HTTP to Traefik on port 80.
 
 ## What this repo is
 
-- Compose stack: `synapse` + `element`
+- Compose stack: `synapse` + `element` + `livekit` + `lk-jwt` + `coturn`
 - `.env` for hosts, versions, database password
 - `synapse/homeserver.yaml` — live settings plus a **commented catalog of every Synapse option** from official v1.167.1 docs (readable without the internet)
 - Element config + an offline hint sheet (`element/config.guide.md`)
@@ -18,7 +18,8 @@ TLS is expected to terminate in front of the origin. This pack speaks HTTP to Tr
 ## What this repo is not
 
 - Not a fork of Traefik or PostgreSQL — those stay independent; this repo **pins** them
-- Not federation, not VoIP (TURN is documented in the Synapse catalog for later)
+- Not federation (closed homeserver)
+- VoIP media is UDP on the origin; it does not go through the CDN — [docs/voip.md](docs/voip.md)
 - Not an account-request portal (create users with `./scripts/create-user.sh`)
 
 ## Layout
@@ -30,6 +31,7 @@ infra/traefik/     # submodule mamahoos/infra-traefik
 infra/postgres/    # submodule mamahoos/infra-postgres
 element/
 synapse/
+voip/
 scripts/
 ansible/
 docs/
@@ -49,6 +51,7 @@ Then [docs/deploy.md](docs/deploy.md). Tags, CI, Release vs Packages: [docs/vers
 
 - [Architecture](docs/architecture.md)
 - [Deploy](docs/deploy.md)
+- [Voice/video](docs/voip.md)
 - [Backup](docs/backup.md)
 - [Versioning / CI / releases](docs/versioning.md)
 - Synapse option prose (offline): [docs/offline/synapse-config-documentation.md](docs/offline/synapse-config-documentation.md)
@@ -56,6 +59,6 @@ Then [docs/deploy.md](docs/deploy.md). Tags, CI, Release vs Packages: [docs/vers
 
 ## Sources
 
-Pinned images: `matrixdotorg/synapse:v1.167.1`, `vectorim/element-web:v1.12.38`.
+Pinned images: `matrixdotorg/synapse:v1.167.1`, `vectorim/element-web:v1.12.38`, `livekit/livekit-server:v1.14.1`, `ghcr.io/element-hq/lk-jwt-service:0.11.0`, `coturn/coturn:4.6.2`.
 
 Config keys are taken from official Synapse and Element documentation for those versions — see `docs/architecture.md`.

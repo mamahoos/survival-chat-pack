@@ -44,7 +44,8 @@ report_stats: false
 
 # Reverse proxy: HTTP listener, x_forwarded, do NOT bind 127.0.0.1 in Docker.
 # Docs: reverse_proxy.html → Homeserver Configuration
-# Only `client` resource — no federation listener.
+# `client` + `openid` (lk-jwt-service checks OpenID). No federation listener.
+# Element Call: https://github.com/element-hq/element-call/blob/livekit/docs/self_hosting.md
 listeners:
   - port: 8008
     bind_addresses: ["0.0.0.0"]
@@ -52,7 +53,7 @@ listeners:
     tls: false
     x_forwarded: true
     resources:
-      - names: [client]
+      - names: [client, openid]
         compress: false
 
 # Postgres (required for production). Encoding/locale are set by bootstrap-db.sh
@@ -89,15 +90,47 @@ enable_3pid_lookup: false
 # Match reverse_proxy.html nginx example (50M). Traefik has no 1M default cap.
 max_upload_size: 50M
 
-# -----------------------------------------------------------------------------
-# Slice 2 — TURN / VoIP (leave commented until coturn is on origin UDP)
-# Docs: TURN section in the catalog below
-# turn_uris:
-#   - "turn:__TURN_HOST__:3478?transport=udp"
-# turn_shared_secret_path: /data/turn_shared_secret
-# turn_user_lifetime: 1h
-# turn_allow_guests: false
-# -----------------------------------------------------------------------------
+# Legacy 1:1 VoIP — coturn on origin UDP (not CDN).
+# Docs: config_documentation.md → turn_uris / turn_shared_secret_path
+turn_uris:
+  - "turn:__TURN_HOST__:3478?transport=udp"
+  - "turn:__TURN_HOST__:3478?transport=tcp"
+turn_shared_secret_path: /data/turn_shared_secret
+turn_user_lifetime: 1h
+turn_allow_guests: false
+
+# MatrixRTC / Element Call — lk-jwt-service as application service.
+# Source: https://github.com/element-hq/lk-jwt-service/blob/v0.11.0/docs/deployment.md
+#         https://github.com/element-hq/element-call/blob/livekit/docs/self_hosting.md
+app_service_config_files:
+  - /data/lk-jwt-service-registration.yaml
+
+experimental_features:
+  msc3266_enabled: true
+  msc4143_enabled: true
+  msc4222_enabled: true
+  msc4502_enabled: true
+  msc4512_enabled: true
+
+max_event_delay_duration: 24h
+
+rc_message:
+  per_second: 0.5
+  burst_count: 30
+
+rc_delayed_event_mgmt:
+  per_second: 1
+  burst_count: 20
+
+matrix_rtc:
+  transports:
+    - type: m.livekit
+      url: "__LIVEKIT_WSS_URL__"
+      livekit_service_url: "__LIVEKIT_JWT_URL__"
+    - type: livekit
+      url: "__LIVEKIT_WSS_URL__"
+      livekit_service_url: "__LIVEKIT_JWT_URL__"
+  advertise_msc4195_stable: true
 
 # Synapse option catalog — commented examples from official docs
 # Synapse v1.167.1 — https://element-hq.github.io/synapse/latest/usage/configuration/config_documentation.html

@@ -26,6 +26,11 @@ main() {
       exit 1
     fi
     _ok 'no leftover placeholders'
+    if [[ ! -s "$ROOT_DIR/voip/runtime/livekit.yaml" ]]; then
+      _lib_error 'missing voip/runtime/livekit.yaml — run ./scripts/render-config.sh'
+      exit 1
+    fi
+    _ok 'voip runtime configs'
   else
     _skip '.env missing (copy .env.example)'
   fi
