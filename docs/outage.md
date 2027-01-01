@@ -4,7 +4,7 @@ If the internet is cut and there is no AI: this file is the procedure. Everythin
 
 **Honest limit:** this pack is ready as software, docs, and images. It does **not** run for the family until a VPS exists, Traefik+Postgres are up, DNS/Arvan is set, and `.env` is filled. Without that host, images on a laptop only help you `docker load` later.
 
-Slice in this tree: **2** (text + 1:1 TURN + group LiveKit). This outage kit is **v0.4.0**.
+Slice in this tree: **2** (text + 1:1 TURN + group LiveKit). Pack version **v0.5.0**.
 
 ## While the internet still works (do this now)
 
@@ -54,7 +54,7 @@ If Arvan is down, HTTPS names die. Origin HTTP `:80` still serves if people use 
 | Job | Command |
 |---|---|
 | Deploy | `./scripts/deploy.sh` |
-| Create user | `./scripts/create-user.sh --admin name` |
+| Users / password / sessions | `./scripts/admin.sh` (read [admin.md](admin.md)) |
 | Backup | `./scripts/backup.sh` |
 | Restore | `./scripts/restore.sh` (read [backup.md](backup.md) first) |
 | Logs | `./scripts/logs.sh` |
@@ -65,6 +65,7 @@ If Arvan is down, HTTPS names die. Origin HTTP `:80` still serves if people use 
 
 | File | Use |
 |---|---|
+| [admin.md](admin.md) | Password, sessions, stats (offline) |
 | [deploy.md](deploy.md) | First boot |
 | [arvan-cdn.md](arvan-cdn.md) | CDN / DNS / TLS |
 | [voip.md](voip.md) | UDP ports, TURN vs LiveKit |

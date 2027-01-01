@@ -52,6 +52,7 @@ Then [docs/deploy.md](docs/deploy.md). Tags, CI, Release vs Packages: [docs/vers
 ## Documentation
 
 - [Outage kit](docs/outage.md) — start here if you are alone
+- [Admin CLI](docs/admin.md) — password reset, logout-all, stats (offline)
 - [Architecture](docs/architecture.md)
 - [Deploy](docs/deploy.md)
 - [ArvanCloud CDN](docs/arvan-cdn.md)

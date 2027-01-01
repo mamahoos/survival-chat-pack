@@ -49,7 +49,10 @@ jobs:
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
       - name: Shellcheck
-        run: shellcheck -x scripts/*.sh
+        run: shellcheck -x scripts/*.sh tests/*.sh
+
+      - name: Admin CLI unit tests
+        run: ./tests/admin-lib-test.sh
 
       - name: Compose config
         run: docker compose --env-file .env.example config --quiet

@@ -74,6 +74,8 @@ main() {
   _require_member "$listing" './voip/livekit.yaml.tmpl'
   _require_member "$listing" './images.txt'
   _require_member "$listing" './docs/outage.md'
+  _require_member "$listing" './docs/admin.md'
+  _require_member "$listing" './scripts/admin.sh'
   _forbid_member "$listing" './.env'
   _forbid_member "$listing" './synapse/runtime/homeserver.yaml'
   _forbid_member "$listing" './voip/runtime/turn_shared_secret'

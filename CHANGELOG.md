@@ -6,6 +6,13 @@ The downloadable artifact is a **GitHub Release** tarball (`survival-chat-pack-v
 
 ## [Unreleased]
 
+## [0.5.0] - 2027-01-02
+
+### Added
+
+- Offline operator CLI `./scripts/admin.sh`: password reset, logout-all devices, create/deactivate, stats/rooms, stuck-verification helpers.
+- `docs/admin.md` plus an offline Admin API path sheet.
+
 ## [0.4.0] - 2027-01-01
 
 ### Added

@@ -37,6 +37,7 @@ Immutable SemVer: `vMAJOR.MINOR.PATCH`. Changelog: `CHANGELOG.md`.
 | `v0.2.2` | Pack script, checksums, changelog-driven Release notes |
 | `v0.3.0` | coturn + LiveKit MatrixRTC |
 | `v0.4.0` | Outage runbook, Arvan cookbook, image save/load |
+| `v0.5.0` | Offline admin CLI (password, sessions, stats) |
 
 Cut a release from a clean `main` after `CHANGELOG.md` has a `## [X.Y.Z]` section:
 

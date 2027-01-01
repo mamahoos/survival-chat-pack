@@ -23,6 +23,7 @@ cp .env.example .env
 docker compose up -d
 ./scripts/validate-config.sh
 ./scripts/create-user.sh --admin <you>
+# later, from the VPS: ./scripts/admin.sh  (password / sessions / stats — docs/admin.md)
 ```
 
 Or: `ansible-playbook -i ansible/inventory.ini ansible/deploy.yml` after copying `ansible/inventory.ini.example`.
