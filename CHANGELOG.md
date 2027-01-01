@@ -6,6 +6,10 @@ The downloadable artifact is a **GitHub Release** tarball (`survival-chat-pack-v
 
 ## [Unreleased]
 
+### Fixed
+
+- Dropped Dependabot `docker` updates. That ecosystem requires a Dockerfile; this pack has none.
+
 ## [0.2.2] - 2027-01-01
 
 ### Added
