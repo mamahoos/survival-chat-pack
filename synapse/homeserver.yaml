@@ -1,0 +1,3259 @@
+# =============================================================================
+# survival-chat-pack — LIVE Synapse config
+# Synapse v1.167.1  |  official keys only
+#
+# How to use this file (including during an outage):
+#   1. Day-to-day knobs (hosts, DB password, image tags) live in `.env`.
+#      Run `./scripts/render-config.sh` — it replaces __PLACEHOLDERS__ below.
+#   2. Behaviour knobs (registration, federation, TURN, media, …) you edit HERE.
+#   3. Every other Synapse option is in the COMMENTED CATALOG at the bottom of
+#      this file (examples copied from official v1.167.1 docs). Uncomment a
+#      block, move it into the live section, keep YAML indentation.
+#   4. Full prose for every option (offline):
+#      docs/offline/synapse-config-documentation.md
+#
+# Sources:
+#   https://element-hq.github.io/synapse/latest/usage/configuration/config_documentation.html
+#   https://element-hq.github.io/synapse/latest/postgres.html
+#   https://element-hq.github.io/synapse/latest/reverse_proxy.html
+#   https://element-hq.github.io/synapse/latest/setup/installation.html
+# =============================================================================
+
+# MXID domain. Cannot be changed later. @user:__SYNAPSE_SERVER_NAME__
+# Docs: config_documentation.md → server_name
+server_name: "__SYNAPSE_SERVER_NAME__"
+
+# URL clients type into "Homeserver URL". Must be the public HTTPS URL
+# (what the browser sees after the CDN), trailing slash required.
+# Docs: public_baseurl
+public_baseurl: "__PUBLIC_BASEURL__"
+
+pid_file: /data/homeserver.pid
+log_config: "/data/log.config"
+media_store_path: /data/media_store
+signing_key_path: "/data/__SYNAPSE_SERVER_NAME__.signing.key"
+
+# Secrets: files on the data volume, NOT in git.
+# registration_shared_secret_path: Synapse creates the file if missing (v1.67+).
+# macaroon / form: bootstrap writes these files if missing.
+registration_shared_secret_path: /data/registration_shared_secret
+macaroon_secret_key_path: /data/macaroon_secret_key
+form_secret_path: /data/form_secret
+
+report_stats: false
+
+# Reverse proxy: HTTP listener, x_forwarded, do NOT bind 127.0.0.1 in Docker.
+# Docs: reverse_proxy.html → Homeserver Configuration
+# Only `client` resource — no federation listener.
+listeners:
+  - port: 8008
+    bind_addresses: ["0.0.0.0"]
+    type: http
+    tls: false
+    x_forwarded: true
+    resources:
+      - names: [client]
+        compress: false
+
+# Postgres (required for production). Encoding/locale are set by bootstrap-db.sh
+# (UTF8 / C / template0) per postgres.html.
+# statement_timeout override is also applied on the database, not here.
+database:
+  name: psycopg2
+  args:
+    user: "__SYNAPSE_DB_USER__"
+    password: "__SYNAPSE_DB_PASSWORD__"
+    dbname: "__SYNAPSE_DB_NAME__"
+    host: "__SYNAPSE_DB_HOST__"
+    port: 5432
+    cp_min: 5
+    cp_max: 10
+    keepalives_idle: 10
+    keepalives_interval: 10
+    keepalives_count: 3
+
+# Closed homeserver. Empty whitelist = deny federation with everyone.
+# Docs: federation_domain_whitelist
+federation_domain_whitelist: []
+trusted_key_servers: []
+
+# Registration is off. New users: ./scripts/create-user.sh (shared secret).
+# Later: set enable_registration + registration_requires_token for invite tokens.
+# Docs: Registration section
+enable_registration: false
+enable_registration_without_verification: false
+registration_requires_token: false
+allow_guest_access: false
+enable_3pid_lookup: false
+
+# Match reverse_proxy.html nginx example (50M). Traefik has no 1M default cap.
+max_upload_size: 50M
+
+# -----------------------------------------------------------------------------
+# Slice 2 — TURN / VoIP (leave commented until coturn is on origin UDP)
+# Docs: TURN section in the catalog below
+# turn_uris:
+#   - "turn:__TURN_HOST__:3478?transport=udp"
+# turn_shared_secret_path: /data/turn_shared_secret
+# turn_user_lifetime: 1h
+# turn_allow_guests: false
+# -----------------------------------------------------------------------------
+
+# Synapse option catalog — commented examples from official docs
+# Synapse v1.167.1 — https://element-hq.github.io/synapse/latest/usage/configuration/config_documentation.html
+# These lines are NOT loaded. Copy a block into the live section above, then uncomment.
+# Full prose (offline): docs/offline/synapse-config-documentation.md
+#
+#
+# ======================================================================
+# Config Conventions
+# ======================================================================
+#
+# ======================================================================
+# Config Validation
+# ======================================================================
+#
+# ======================================================================
+# Modules
+# ======================================================================
+#
+# --- Modules / modules ---
+# *(array)* Use the `module` sub-option to add modules under this option to extend functionality.
+# The `module` setting then has a sub-option, `config`, which can be used to define some
+# configuration for the `module`. Defaults to `[]`. Options for each entry include:
+#
+# Example:
+# modules:
+# - module: my_super_module.MySuperClass
+#  config:
+#  do_thing: true
+# - module: my_other_super_module.SomeClass
+#  config: {}
+#
+# ======================================================================
+# Server
+# ======================================================================
+#
+# --- Server / server_name ---
+# *(string)* This sets the public-facing domain of the server. The `server_name` name will appear
+# at the end of usernames and room addresses created on your server. For example if the
+# `server_name` was example.com, usernames on your server would be in the format
+# `@user:example.com`. In most cases you should avoid using a matrix specific subdomain such as
+# matrix.example.com or synapse.example.com as the `server_name` for the same reasons you wouldn't
+# use user@email.example.com as your email address. See [here](../../delegate.md) for information
+# on how to host Synapse on a subdomain while preserving a clean `server_name`. The `server_name`
+# cannot be changed later so it is important to configure this correctly before you start Synapse.
+# It should be all lowercase and may contain an explicit port. There is no default for this
+# option.
+#
+# Example:
+# server_name: matrix.org
+# server_name: localhost:8080
+#
+# --- Server / pid_file ---
+# *(string|null)* When running Synapse as a daemon, the file to store the pid in. Defaults to
+# `null`.
+#
+# Example:
+# pid_file: DATADIR/homeserver.pid
+#
+# --- Server / daemonize ---
+# *(boolean)* Specifies whether Synapse should be started as a daemon process. If Synapse is being
+# managed by [systemd](../../systemd-with-workers/), this option must be omitted or set to
+# `false`. This can also be set by the `--daemonize` (`-D`) argument when starting Synapse. See
+# `worker_daemonize` for more information on daemonizing workers. Defaults to `false`.
+#
+# Example:
+# daemonize: true
+#
+# --- Server / print_pidfile ---
+# *(boolean)* Print the path to the pidfile just before daemonizing. This can also be set by the
+# `--print-pidfile` argument when starting Synapse. Defaults to `false`.
+#
+# Example:
+# print_pidfile: true
+#
+# --- Server / user_agent_suffix ---
+# *(string|null)* A suffix that is appended to the Synapse user-agent (ex. `Synapse/v1.123.0`).
+# Defaults to `null`.
+#
+# Example:
+# user_agent_suffix: ' (I''m a teapot; Linux x86_64)'
+#
+# --- Server / use_frozen_dicts ---
+# *(boolean)* Determines whether we should freeze the internal dict object in `FrozenEvent`.
+# Freezing prevents bugs where we accidentally share e.g. signature dicts. However, freezing a
+# dict is expensive. > ⚠️ **Warning** – This option is known to introduce a new class of
+# [comparison bugs](https://github.com/element-hq/synapse/issues/18117) in Synapse. Defaults to
+# `false`.
+#
+# Example:
+# use_frozen_dicts: true
+#
+# --- Server / web_client_location ---
+# *(string|null)* The absolute URL to the web client which `/` will redirect to. Defaults to
+# `null`.
+#
+# Example:
+# web_client_location: https://riot.example.com/
+#
+# --- Server / public_baseurl ---
+# *(string|null)* The public-facing base URL that clients use to access this Homeserver (not
+# including _matrix/...). This is the same URL a user might enter into the "Custom Homeserver URL"
+# field on their client. If you use Synapse with a reverse proxy, this should be the URL to reach
+# Synapse via the proxy. Otherwise, it should be the URL to reach Synapse's client HTTP listener
+# (see [`listeners`](#listeners) below). If unset or null, `https://<server_name>/` is used.
+# Defaults to `null`.
+#
+# Example:
+# public_baseurl: https://example.com/
+#
+# --- Server / serve_server_wellknown ---
+# *(boolean)* By default, other servers will try to reach our server on port 8448, which can be
+# inconvenient in some environments. Provided `https://<server_name>/` on port 443 is routed to
+# Synapse, this option configures Synapse to serve a file at
+# `https://<server_name>/.well-known/matrix/server`. This will tell other servers to send traffic
+# to port 443 instead. This option currently defaults to false. See [Delegation of incoming
+# federation traffic](../../delegate.md) for more information. Defaults to `false`.
+#
+# Example:
+# serve_server_wellknown: true
+#
+# --- Server / extra_well_known_client_content ---
+# *(object)* This option allows server runners to add arbitrary key-value pairs to the
+# [client-facing `.well-known`
+# response](https://spec.matrix.org/latest/client-server-api/#well-known-uri). Note that the
+# `public_baseurl` config option must be provided for Synapse to serve a response to
+# `/.well-known/matrix/client` at all. If this option is provided, it parses the given yaml to
+# json and serves it on `/.well-known/matrix/client` endpoint alongside the standard properties.
+#
+# Example:
+# extra_well_known_client_content:
+#  option1: value1
+#  option2: value2
+#
+# --- Server / soft_file_limit ---
+# *(integer)* Set the soft limit on the number of file descriptors synapse can use. Zero is used
+# to indicate synapse should set the soft limit to the hard limit. Defaults to `0`.
+#
+# Example:
+# soft_file_limit: 3
+#
+# --- Server / presence ---
+# *(object)* Presence tracking allows users to see the state (e.g online/offline) of other local
+# and remote users. This option replaces the previous top-level `use_presence` option. This
+# setting has the following sub-options: Can also be set to a special value of "untracked" which
+# ignores updates received via clients and federation, while still accepting updates from the
+# [module API](../../modules/index.md). *The "untracked" option was added in Synapse 1.96.0.*
+# Defaults to `true`. *Added in Synapse 1.156.0.* Defaults to `"1m"`. *Added in Synapse 1.156.0.*
+# Defaults to `"30s"`. *Added in Synapse 1.156.0.* Defaults to `"5m"`.
+#
+# Example:
+# presence:
+#  enabled: false
+#  include_offline_users_on_sync: false
+#
+# --- Server / require_auth_for_profile_requests ---
+# *(boolean)* Whether to require authentication to retrieve profile data (avatars, display names)
+# of other users through the client API. Note that profile data is also available via the
+# federation API, unless `allow_profile_lookup_over_federation` is set to false. This option must
+# be enabled in order to use `limit_profile_requests_to_users_who_share_rooms`. Defaults to
+# `false`.
+#
+# Example:
+# require_auth_for_profile_requests: true
+#
+# --- Server / limit_profile_requests_to_users_who_share_rooms ---
+# *(boolean)* Use this option to require a user to share a room with another user in order to
+# retrieve their profile information. Only checked on Client-Server requests. Profile requests
+# from other servers should be checked by the requesting server. The check can only be applied to
+# authenticated requests, so this option requires `require_auth_for_profile_requests` to be
+# enabled as well. Synapse will refuse to start if this option is enabled without it. Defaults to
+# `false`.
+#
+# Example:
+# limit_profile_requests_to_users_who_share_rooms: true
+#
+# --- Server / include_profile_data_on_invite ---
+# *(boolean)* Use this option to prevent a user's profile data from being retrieved and displayed
+# in a room until they have joined it. By default, a user's profile data is included in an invite
+# event, regardless of the values of the above two settings, and whether or not the users share a
+# server. Defaults to `true`.
+#
+# Example:
+# include_profile_data_on_invite: false
+#
+# --- Server / include_profile_updates_in_sync ---
+# *(boolean)* Use this option to include updates of other users' profiles in sync responses, for
+# users who share rooms. For legacy sync clients, requires
+# [MSC4429](https://github.com/matrix-org/matrix-spec-proposals/pull/4429) compatibility. For
+# sliding sync clients, requires
+# [MSC4262](https://github.com/matrix-org/matrix-spec-proposals/pull/4262) compatibility. Note,
+# profile updates via sync are currently limited to local users only. This feature is under
+# development and should be used with caution on busy servers or servers which depend on
+# `limit_profile_requests_to_users_who_share_rooms` for ensuring profile information doesn't leak
+# across rooms. Defaults to `false`.
+#
+# Example:
+# include_profile_updates_in_sync: true
+#
+# --- Server / allow_public_rooms_without_auth ---
+# *(boolean)* If set to true, removes the need for authentication to access the server's public
+# rooms directory through the client API, meaning that anyone can query the room directory.
+# Defaults to `false`.
+#
+# Example:
+# allow_public_rooms_without_auth: true
+#
+# --- Server / allow_public_rooms_over_federation ---
+# *(boolean)* If set to true, allows any other homeserver to fetch the server's public rooms
+# directory via federation. Defaults to `false`.
+#
+# Example:
+# allow_public_rooms_over_federation: true
+#
+# --- Server / default_room_version ---
+# *(string)* The default room version for newly created rooms on this server. Known room versions
+# are listed [here](https://spec.matrix.org/latest/rooms/#complete-list-of-room-versions) For
+# example, for room version 1, `default_room_version` should be set to "1". _Changed in Synapse
+# 1.76:_ the default version room version was increased from
+# [9](https://spec.matrix.org/v1.5/rooms/v9/) to [10](https://spec.matrix.org/v1.5/rooms/v10/).
+# _Changed in Synapse 1.157:_ the default version room version was increased from
+# [10](https://spec.matrix.org/v1.12/rooms/v10/) to
+# [11](https://spec.matrix.org/v1.12/rooms/v11/). _Changed in Synapse 1.162:_ the default room
+# version was increased from [11](https://spec.matrix.org/v1.16/rooms/v11/) to
+# [12](https://spec.matrix.org/v1.16/rooms/v12/) Defaults to `"12"`.
+#
+# Example:
+# default_room_version: '8'
+#
+# --- Server / gc_thresholds ---
+# *(array|null)* The garbage collection threshold parameters to pass to `gc.set_threshold`, if
+# defined. Defaults to `null`.
+#
+# Example:
+# gc_thresholds:
+# - 700
+# - 10
+# - 10
+#
+# --- Server / gc_min_interval ---
+# *(array)* The minimum time in seconds between each GC for a generation, regardless of the GC
+# thresholds. This ensures that we don't do GC too frequently. A value of `[1s, 10s, 30s]`
+# indicates that a second must pass between consecutive generation 0 GCs, etc. Default
+# configuration: gc_min_interval: - 1s - 10s - 30s
+#
+# Example:
+# gc_min_interval:
+# - 0.5s
+# - 30s
+# - 1m
+#
+# --- Server / filter_timeline_limit ---
+# *(integer)* Set the limit on the returned events in the timeline in the get and sync operations.
+# A value of -1 means no upper limit. Defaults to `100`.
+#
+# Example:
+# filter_timeline_limit: 5000
+#
+# --- Server / block_non_admin_invites ---
+# *(boolean)* Whether room invites to users on this server should be blocked (except those sent by
+# local server admins). Defaults to `false`.
+#
+# Example:
+# block_non_admin_invites: true
+#
+# --- Server / enable_search ---
+# *(boolean)* If set to false, new messages will not be indexed for searching and users will
+# receive errors when searching for messages. Defaults to `true`.
+#
+# Example:
+# enable_search: false
+#
+# --- Server / ip_range_blacklist ---
+# *(array)* This option prevents outgoing requests from being sent to the specified blacklisted IP
+# address CIDR ranges. If this option is not specified then it defaults to private IP address
+# ranges (see the example below). The blacklist applies to the outbound requests for federation,
+# identity servers, push servers, and for checking key validity for third-party invite events.
+# (0.0.0.0 and :: are always blacklisted, whether or not they are explicitly listed here, since
+# they correspond to unroutable addresses.) This option replaces `federation_ip_range_blacklist`
+# in Synapse v1.25.0. Note: The value is ignored when an HTTP proxy is in use. Default
+# configuration: ip_range_blacklist: - 127.0.0.0/8 - 10.0.0.0/8 - 172.16.0.0/12 - 192.168.0.0/16 -
+# 100.64.0.0/10 - 192.0.0.0/24 - 169.254.0.0/16 - 192.88.99.0/24 - 198.18.0.0/15 - 192.0.2.0/24 -
+# 198.51.100.0/24 - 203.0.113.0/24 - 224.0.0.0/4 - ::1/128 - fe80::/10 - fc00::/7 - 2001:db8::/32
+# - ff00::/8 - fec0::/10
+#
+# --- Server / ip_range_whitelist ---
+# *(array)* List of IP address CIDR ranges that should be allowed for federation, identity
+# servers, push servers, and for checking key validity for third-party invite events. This is
+# useful for specifying exceptions to wide-ranging blacklisted target IP ranges – e.g. for
+# communication with a push server only visible in your network. This whitelist overrides
+# `ip_range_blacklist`. Defaults to `[]`.
+#
+# Example:
+# ip_range_whitelist:
+# - 192.168.1.1
+#
+# --- Server / listeners ---
+# *(array)* List of ports that Synapse should listen on, their purpose and their configuration.
+# Valid resource names are: Defaults to `[]`. Options for each entry include: _Added in Synapse
+# 1.68.0._ Options for each entry include: * `names` (array): A list of names of HTTP resources.
+# See below for a list of valid resource names. * `compress` (boolean): Set to true to enable gzip
+# compression on HTTP bodies for this resource. This is currently only supported with the
+# `client`, `consent`, `metrics` and `federation` resources. * **Note**: The use of both `path`
+# and `port` options for the same `listener` is not compatible. * The `x_forwarded` option
+# defaults to true when using Unix sockets and can be omitted. * Other options that would not make
+# sense to use with a UNIX socket, such as `bind_addresses` and `tls` will be ignored and can be
+# removed. _Added in Synapse 1.89.0_: Unix socket support **Note:** Must be set as `type: http`
+# (does not support `metrics` and `manhole`). Also make sure that `metrics` is not included in
+# `resources` -> `names` _Added in Synapse 1.89.0_: Unix socket support
+#
+# Example:
+# listeners:
+# - port: 8448
+#  type: http
+#  tls: true
+#  resources:
+#  - names:
+#  - client
+#  - federation
+# listeners:
+# - port: 8008
+#  tls: false
+#  type: http
+#  x_forwarded: true
+#  bind_addresses:
+#  - ::1
+#  - 127.0.0.1
+#  resources:
+#  - names:
+#  - client
+#  - federation
+#  compress: false
+#  additional_resources:
+#  /_matrix/my/custom/endpoint:
+#  module: my_module.CustomRequestHandler
+#  config: {}
+# - port: 9000
+#  bind_addresses:
+#  - ::1
+#  - 127.0.0.1
+#  type: manhole
+# listeners:
+# - path: /run/synapse/main_public.sock
+#  type: http
+#  resources:
+#  - names:
+#  - client
+#  - federation
+#
+# --- Server / manhole ---
+# *(integer|null)* Turn on the Twisted manhole service on the given port. This can also be set by
+# the `--manhole` argument when starting Synapse. Defaults to `null`.
+#
+# Example:
+# manhole: 1234
+#
+# --- Server / manhole_settings ---
+# *(object)* Connection settings for the manhole. You can find more information on the manhole
+# [here](../../manhole.md). This setting has the following sub-options:
+#
+# Example:
+# manhole_settings:
+#  username: manhole
+#  password: mypassword
+#  ssh_priv_key_path: CONFDIR/id_rsa
+#  ssh_pub_key_path: CONFDIR/id_rsa.pub
+#
+# --- Server / http_proxy ---
+# *(string|null)* Proxy server to use for HTTP requests. For more details, see the [forward proxy
+# documentation](../../setup/forward_proxy.md). There is no default for this option.
+#
+# Example:
+# http_proxy: http://USERNAME:PASSWORD@10.0.1.1:8080/
+#
+# --- Server / https_proxy ---
+# *(string|null)* Proxy server to use for HTTPS requests. For more details, see the [forward proxy
+# documentation](../../setup/forward_proxy.md). There is no default for this option.
+#
+# Example:
+# https_proxy: http://USERNAME:PASSWORD@proxy.example.com:8080/
+#
+# --- Server / no_proxy_hosts ---
+# *(array)* List of hosts, IP addresses, or IP ranges in CIDR format which should not use the
+# proxy. Synapse will directly connect to these hosts. For more details, see the [forward proxy
+# documentation](../../setup/forward_proxy.md). There is no default for this option.
+#
+# Example:
+# no_proxy_hosts:
+# - master.hostname.example.com
+# - 10.1.0.0/16
+# - 172.30.0.0/16
+#
+# --- Server / matrix_authentication_service ---
+# *(object)* The `matrix_authentication_service` setting configures integration with [Matrix
+# Authentication Service (MAS)](https://github.com/element-hq/matrix-authentication-service). This
+# setting has the following sub-options:
+#
+# Example:
+# matrix_authentication_service:
+#  enabled: true
+#  secret: someverysecuresecret
+#  endpoint: http://localhost:8080
+#
+# --- Server / dummy_events_threshold ---
+# *(integer)* Forward extremities can build up in a room due to networking delays between
+# homeservers. Once this happens in a large room, calculation of the state of that room can become
+# quite expensive. To mitigate this, once the number of forward extremities reaches a given
+# threshold, Synapse will send an `org.matrix.dummy_event` event, which will reduce the forward
+# extremities in the room. This setting defines the threshold (i.e. number of forward extremities
+# in the room) at which dummy events are sent. Defaults to `10`.
+#
+# Example:
+# dummy_events_threshold: 5
+#
+# --- Server / delete_stale_devices_after ---
+# An optional duration. If set, Synapse will run a daily background task to log out and delete any
+# device that hasn't been accessed for more than the specified amount of time. A value of null
+# means devices are never pruned. Defaults to `null`.
+#
+# Example:
+# delete_stale_devices_after: 1y
+#
+# --- Server / email ---
+# *(object)* Configuration for sending emails from Synapse. Server admins can configure custom
+# templates for email content. See [here](../../templates.md) for more information. This setting
+# has the following sub-options: _Changed in Synapse 1.64.0:_ the default port is now aware of
+# `force_tls`. Defaults to `null`. _New in Synapse 1.64.0._ Defaults to `false`. _New in Synapse
+# 1.99.0._ Defaults to `"10m"`. This setting has the following sub-options: *
+# `message_from_person_in_room` (string): Subject to use to notify about one message from one or
+# more user(s) in a room which has a name. Defaults to `"[%(app)s] You have a message on %(app)s
+# from %(person)s in the %(room)s room..."`. * `message_from_person` (string): Subject to use to
+# notify about one message from one or more user(s) in a room which doesn't have a name. Defaults
+# to `"[%(app)s] You have a message on %(app)s from %(person)s..."`. * `messages_from_person`
+# (string): Subject to use to notify about multiple messages from one or more users in a room
+# which doesn't have a name. Defaults to `"[%(app)s] You have messages on %(app)s from
+# %(person)s..."`. * `messages_in_room` (string): Subject to use to notify about multiple messages
+# in a room which has a name. Defaults to `"[%(app)s] You have messages on %(app)s in the %(room)s
+# room..."`. * `messages_in_room_and_others` (string): Subject to use to notify about multiple
+# messages in multiple rooms. Defaults to `"[%(app)s] You have messages on %(app)s in the %(room)s
+# room and others..."`. * `messages_from_person_and_others` (string): Subject to use to notify
+# about multiple messages from multiple persons in multiple rooms. This is similar to the setting
+# above except it's used when the room in which the notification was triggered has no name.
+# Defaults to `"[%(app)s] You have messages on %(app)s from %(person)s and others..."`. *
+# `invite_from_person_to_room` (string): Subject to use to notify about an invite to a room which
+# has a name. Defaults to `"[%(app)s] %(person)s has invited you to join the %(room)s room on
+# %(app)s..."`. * `invite_from_person` (string): Subject to use to notify about an invite to a
+# room which doesn't have a name. Defaults to `"[%(app)s] %(person)s has invited you to chat on
+# %(app)s..."`. * `password_reset` (string): Subject to use when sending a password reset email.
+# Defaults to `"[%(server_name)s] Password reset"`. * `email_validation` (string): Subject to use
+# when sending a verification email to assert an address's ownership. Defaults to
+# `"[%(server_name)s] Validate your email"`.
+#
+# Example:
+# email:
+#  smtp_host: mail.server
+#  smtp_port: 587
+#  smtp_user: exampleusername
+#  smtp_pass: examplepassword
+#  force_tls: true
+#  require_transport_security: true
+#  enable_tls: false
+#  tlsname: mail.server.example.com
+#  notif_from: Your Friendly %(app)s homeserver <noreply@example.com>
+#  app_name: my_branded_matrix_server
+#  enable_notifs: true
+#  notif_for_new_users: false
+#  client_base_url: http://localhost/riot
+#  validation_token_lifetime: 15m
+#  invite_client_location: https://app.element.io
+#  subjects:
+#  message_from_person_in_room: '[%(app)s] You have a message on %(app)s from %(person)s
+#  in the %(room)s room...'
+#  message_from_person: '[%(app)s] You have a message on %(app)s from %(person)s...'
+#  messages_from_person: '[%(app)s] You have messages on %(app)s from %(person)s...'
+#  messages_in_room: '[%(app)s] You have messages on %(app)s in the %(room)s room...'
+#  messages_in_room_and_others: '[%(app)s] You have messages on %(app)s in the %(room)s
+#  room and others...'
+#  messages_from_person_and_others: '[%(app)s] You have messages on %(app)s from
+#  %(person)s and others...'
+#  invite_from_person_to_room: '[%(app)s] %(person)s has invited you to join the
+#  %(room)s room on %(app)s...'
+#  invite_from_person: '[%(app)s] %(person)s has invited you to chat on %(app)s...'
+#  password_reset: '[%(server_name)s] Password reset'
+#  email_validation: '[%(server_name)s] Validate your email'
+#
+# --- Server / max_event_delay_duration ---
+# The maximum allowed duration by which sent events can be delayed, as per
+# [MSC4140](https://github.com/matrix-org/matrix-spec-proposals/pull/4140). Must be a positive
+# value if set. If null or unset, sending of delayed events is disallowed. Defaults to `null`.
+#
+# Example:
+# max_event_delay_duration: 24h
+#
+# --- Server / user_types ---
+# *(object)* Configuration settings related to the user types feature. This setting has the
+# following sub-options:
+#
+# Example:
+# user_types:
+#  default_user_type: custom
+#  extra_user_types:
+#  - custom
+#  - custom2
+#
+# ======================================================================
+# Homeserver blocking
+# ======================================================================
+#
+# --- Homeserver blocking / admin_contact ---
+# *(string|null)* How to reach the server admin, used in `ResourceLimitError`. Defaults to `null`.
+#
+# Example:
+# admin_contact: mailto:admin@server.com
+#
+# --- Homeserver blocking / hs_disabled ---
+# *(boolean)* Blocks users from connecting to the homeserver and provides the human-readable
+# reason given in `hs_disabled_message`. Defaults to `false`.
+#
+# Example:
+# hs_disabled: true
+#
+# --- Homeserver blocking / hs_disabled_message ---
+# *(string)* Human-readable reason why the connection was blocked. Defaults to `"Homeserver is
+# currently blocked"`.
+#
+# Example:
+# hs_disabled_message: Reason for why the HS is blocked
+#
+# --- Homeserver blocking / limit_usage_by_mau ---
+# *(boolean)* This option disables/enables monthly active user blocking. Used in cases where the
+# admin or server owner wants to limit to the number of monthly active users. When enabled and a
+# limit is reached the server returns a `ResourceLimitError` with error type
+# `Codes.RESOURCE_LIMIT_EXCEEDED`. If this is enabled, a value for `max_mau_value` must also be
+# set. See [Monthly Active Users](../administration/monthly_active_users.md) for details on how to
+# configure MAU. Defaults to `false`.
+#
+# Example:
+# limit_usage_by_mau: true
+#
+# --- Homeserver blocking / max_mau_value ---
+# *(integer)* This option sets the hard limit of monthly active users above which the server will
+# start blocking user actions if `limit_usage_by_mau` is enabled. Defaults to `0`.
+#
+# Example:
+# max_mau_value: 50
+#
+# --- Homeserver blocking / mau_trial_days ---
+# *(integer)* The option `mau_trial_days` is a means to add a grace period for active users. It
+# means that users must be active for the specified number of days before they can be considered
+# active and guards against the case where lots of users sign up in a short space of time never to
+# return after their initial session. Defaults to `0`.
+#
+# Example:
+# mau_trial_days: 5
+#
+# --- Homeserver blocking / mau_appservice_trial_days ---
+# *(object)* The option `mau_appservice_trial_days` is similar to `mau_trial_days`, but applies a
+# different trial number if the user was registered by an appservice. A value of 0 means no trial
+# days are applied. Appservices not listed in this dictionary use the value of `mau_trial_days`
+# instead. Defaults to `{}`.
+#
+# Example:
+# mau_appservice_trial_days:
+#  my_appservice_id: 3
+#  another_appservice_id: 6
+#
+# --- Homeserver blocking / mau_limit_alerting ---
+# *(boolean)* Limit client-side alerting should the mau limit be reached. This is useful for small
+# instances where the admin has 5 mau seats (say) for 5 specific people and no interest increasing
+# the mau limit further. Defaults to `true`.
+#
+# Example:
+# mau_limit_alerting: false
+#
+# --- Homeserver blocking / mau_stats_only ---
+# *(boolean)* If enabled, the metrics for the number of monthly active users will be populated,
+# however no one will be limited based on these numbers. If `limit_usage_by_mau` is true, this is
+# implied to be true. Defaults to `false`.
+#
+# Example:
+# mau_stats_only: true
+#
+# --- Homeserver blocking / mau_limit_reserved_threepids ---
+# *(array)* Sometimes the server admin will want to ensure certain accounts are never blocked by
+# mau checking. These accounts are specified by this option. Add accounts by specifying the
+# `medium` and `address` of the reserved threepid (3rd party identifier). Defaults to `[]`.
+# Options for each entry include:
+#
+# Example:
+# mau_limit_reserved_threepids:
+# - medium: email
+#  address: reserved_user@example.com
+#
+# --- Homeserver blocking / server_context ---
+# *(string|null)* This option is used by phonehome stats to group together related servers.
+# Defaults to `null`.
+#
+# Example:
+# server_context: context
+#
+# --- Homeserver blocking / limit_remote_rooms ---
+# *(object)* When this option is enabled, the room "complexity" will be checked before a user
+# joins a new remote room. If it is above the complexity limit, the server will disallow joining,
+# or will instantly leave. This is useful for homeservers that are resource-constrained. In
+# Synapse, the complexity of a room is measured by the number of current state events in a room,
+# divided by 500. "Current" here means the latest state, i.e. if a user joins, then leaves, then
+# joins, that will count as 1 current `m.room.member` state event. This setting has the following
+# sub-options:
+#
+# Example:
+# limit_remote_rooms:
+#  enabled: true
+#  complexity: 0.5
+#  complexity_error: I can't let you do that, Dave.
+#  admins_can_join: true
+#
+# --- Homeserver blocking / require_membership_for_aliases ---
+# *(boolean)* Whether to require a user to be in the room to add an alias to it. Defaults to
+# `true`.
+#
+# Example:
+# require_membership_for_aliases: false
+#
+# --- Homeserver blocking / allow_per_room_profiles ---
+# *(boolean)* Whether to allow per-room membership profiles through the sending of membership
+# events with profile information that differs from the target's global profile. Defaults to
+# `true`.
+#
+# Example:
+# allow_per_room_profiles: false
+#
+# --- Homeserver blocking / max_avatar_size ---
+# The largest permissible file size in bytes for a user avatar. Defaults to no restriction. Use M
+# for MB and K for KB. Note that user avatar changes will not work if this is set without using
+# Synapse's media repository. Defaults to `null`.
+#
+# Example:
+# max_avatar_size: 10M
+#
+# --- Homeserver blocking / allowed_avatar_mimetypes ---
+# *(array|null)* The MIME types allowed for user avatars. Defaults to no restriction. Note that
+# user avatar changes will not work if this is set without using Synapse's media repository.
+# Defaults to `null`.
+#
+# Example:
+# allowed_avatar_mimetypes:
+# - image/png
+# - image/jpeg
+# - image/gif
+#
+# --- Homeserver blocking / redaction_retention_period ---
+# How long to keep redacted events in unredacted form in the database. After this period redacted
+# events get replaced with their redacted form in the DB. Synapse will check whether the
+# rentention period has concluded for redacted events every 5 minutes. Thus, even if this option
+# is set to `0`, Synapse may still take up to 5 minutes to purge redacted events from the
+# database. Set to `null` to disable. Defaults to `"7d"`.
+#
+# Example:
+# redaction_retention_period: 28d
+#
+# --- Homeserver blocking / redaction_allowed_period ---
+# How long after an `m.room.message` was sent a local user is still allowed to redact it. If a
+# local user tries to redact a `m.room.message` older than this period Synapse responds with `403
+# M_FORBIDDEN` and does not redact the event. Only applies to `m.room.message` events redacted by
+# local users. Redactions of other event types and redactions received over federation are
+# unaffected. When the target of the redaction is an edit (`m.replace`), the age and type are
+# taken from the original event and not the edit. Set to `null` (the default) to disable, allowing
+# events to be redacted at any time. Defaults to `null`.
+#
+# Example:
+# redaction_allowed_period: 7d
+#
+# --- Homeserver blocking / forgotten_room_retention_period ---
+# How long to keep locally forgotten rooms before purging them from the DB. A value of `null`
+# means it's disabled. Defaults to `null`.
+#
+# Example:
+# forgotten_room_retention_period: 28d
+#
+# --- Homeserver blocking / user_ips_max_age ---
+# How long to track users' last seen time and IPs in the database. Set to `null` to disable
+# clearing out of old rows. Defaults to `"28d"`.
+#
+# Example:
+# user_ips_max_age: 14d
+#
+# --- Homeserver blocking / request_token_inhibit_3pid_errors ---
+# *(boolean)* Inhibits the `/requestToken` endpoints from returning an error that might leak
+# information about whether an e-mail address is in use or not on this homeserver. Note that for
+# some endpoints the error situation is the e-mail already being used, and for others the error is
+# entering the e-mail being unused. If this option is enabled, instead of returning an error,
+# these endpoints will act as if no error happened and return a fake session ID (`sid`) to
+# clients. Defaults to `true`.
+#
+# Example:
+# request_token_inhibit_3pid_errors: true
+#
+# --- Homeserver blocking / next_link_domain_whitelist ---
+# *(array|null)* A list of domains that the domain portion of `next_link` parameters must match.
+# This parameter is optionally provided by clients while requesting validation of an email or
+# phone number, and maps to a link that users will be automatically redirected to after validation
+# succeeds. Clients can make use this parameter to aid the validation process. The whitelist is
+# applied whether the homeserver or an identity server is handling validation. The default value
+# is no whitelist functionality; all domains are allowed. Setting this value to an empty list will
+# instead disallow all domains. Defaults to `null`.
+#
+# Example:
+# next_link_domain_whitelist: matrix.org
+#
+# --- Homeserver blocking / templates ---
+# *(object)* These options define templates to use when generating email or HTML page contents.
+# See [here](../../templates.md) for more information about using custom templates. This setting
+# has the following sub-options:
+#
+# Example:
+# templates:
+#  custom_template_directory: /path/to/custom/templates/
+#
+# --- Homeserver blocking / retention ---
+# *(object)* This option and the associated options determine message retention policy at the
+# server level. Room admins and mods can define a retention period for their rooms using the
+# `m.room.retention` state event, and server admins can cap this period by setting the
+# `allowed_lifetime_min` and `allowed_lifetime_max` config options. If this feature is enabled,
+# Synapse will regularly look for and purge events which are older than the room's maximum
+# retention period. Synapse will also filter events received over federation so that events that
+# should have been purged are ignored and not stored again. The message retention policies feature
+# is disabled by default. You can read more about this feature
+# [here](../../message_retention_policies.md). This setting has the following sub-options: This
+# setting has the following sub-options: * `max_lifetime`: Maximum message retention time of the
+# default message retention policy. Defaults to `null`. If no configuration is provided for this
+# option, a single job will be set up to delete expired events in every room daily. Each job's
+# configuration defines which range of message lifetimes the job takes care of. For example, if
+# `shortest_max_lifetime` is "2d" and `longest_max_lifetime` is "3d", the job will handle purging
+# expired events in rooms whose state defines a `max_lifetime` that's both higher than 2 days, and
+# lower than or equal to 3 days. Both the minimum and the maximum value of a range are optional,
+# e.g. a job with no `shortest_max_lifetime` and a `longest_max_lifetime` of "3d" will handle
+# every room with a retention policy whose `max_lifetime` is lower than or equal to three days.
+# The rationale for this per-job configuration is that some rooms might have a retention policy
+# with a low `max_lifetime`, where history needs to be purged of outdated messages on a more
+# frequent basis than for the rest of the rooms (e.g. every 12h), but not want that purge to be
+# performed by a job that's iterating over every room it knows, which could be heavy on the
+# server. If any purge job is configured, it is strongly recommended to have at least a single job
+# with neither `shortest_max_lifetime` nor `longest_max_lifetime` set, or one job without
+# `shortest_max_lifetime` and one job without `longest_max_lifetime` set. Otherwise some rooms
+# might be ignored, even if `allowed_lifetime_min` and `allowed_lifetime_max` are set, because
+# capping a room's policy to these values is done after the policies are retrieved from Synapse's
+# database (which is done using the range specified in a purge job's configuration). Defaults to
+# `null`. Options for each entry include: * `shortest_max_lifetime`: Apply job to rooms that have
+# a `max_lifetime` higher than `shortest_max_lifetime`. A value of `null` never excludes any room.
+# * `longest_max_lifetime`: Apply job to rooms that have a `max_lifetime` lower than or equal to
+# `shortest_max_lifetime`. A value of `null` never excludes any room. * `interval` (duration): How
+# often to run the job.
+#
+# Example:
+# retention:
+#  enabled: true
+#  default_policy:
+#  max_lifetime: 1y
+#  allowed_lifetime_min: 1d
+#  allowed_lifetime_max: 1y
+#  purge_jobs:
+#  - longest_max_lifetime: 3d
+#  interval: 12h
+#  - shortest_max_lifetime: 3d
+#  interval: 1d
+#
+# ======================================================================
+# TLS
+# ======================================================================
+#
+# --- TLS / tls_certificate_path ---
+# *(string|null)* This option specifies a PEM-encoded X509 certificate for TLS. This certificate,
+# as of Synapse 1.0, will need to be a valid and verifiable certificate, signed by a recognised
+# Certificate Authority. Be sure to use a `.pem` file that includes the full certificate chain
+# including any intermediate certificates (for instance, if using certbot, use `fullchain.pem` as
+# your certificate, not `cert.pem`). Defaults to `null`.
+#
+# Example:
+# tls_certificate_path: CONFDIR/SERVERNAME.tls.crt
+#
+# --- TLS / tls_private_key_path ---
+# *(string|null)* PEM-encoded private key for TLS. Defaults to `null`.
+#
+# Example:
+# tls_private_key_path: CONFDIR/SERVERNAME.tls.key
+#
+# --- TLS / federation_verify_certificates ---
+# *(boolean)* Whether to verify TLS server certificates for outbound federation requests. To
+# disable certificate verification, set the option to false. Defaults to `true`.
+#
+# Example:
+# federation_verify_certificates: false
+#
+# --- TLS / federation_client_minimum_tls_version ---
+# *(string)* The minimum TLS version that will be used for outbound federation requests.
+# Configurable to `"1"`, `"1.1"`, `"1.2"`, or `"1.3"`. Note that setting this value higher than
+# `"1.2"` will prevent federation to most of the public Matrix network: only configure it to
+# `"1.3"` if you have an entirely private federation setup and you can ensure TLS 1.3 support.
+# Defaults to `"1"`.
+#
+# Example:
+# federation_client_minimum_tls_version: '1.2'
+#
+# --- TLS / federation_certificate_verification_whitelist ---
+# *(array)* Skip federation certificate verification on a given whitelist of domains. This setting
+# should only be used in very specific cases, such as federation over Tor hidden services and
+# similar. For private networks of homeservers, you likely want to use a private CA instead. Only
+# effective if `federation_verify_certificates` is `true`. Defaults to `[]`.
+#
+# Example:
+# federation_certificate_verification_whitelist:
+# - lon.example.com
+# - '*.domain.com'
+# - '*.onion'
+#
+# --- TLS / federation_custom_ca_list ---
+# *(array)* List of custom certificate authorities for federation traffic. This setting should
+# only normally be used within a private network of homeservers. Note that this list will replace
+# those that are provided by your operating environment. Certificates must be in PEM format.
+# Defaults to `[]`.
+#
+# Example:
+# federation_custom_ca_list:
+# - myCA1.pem
+# - myCA2.pem
+# - myCA3.pem
+#
+# ======================================================================
+# Federation
+# ======================================================================
+#
+# --- Federation / federation_domain_whitelist ---
+# *(null|array)* Restrict federation to the given whitelist of domains. N.B. we recommend also
+# firewalling your federation listener to limit inbound federation traffic as early as possible,
+# rather than relying purely on this application-layer restriction. If specified as an empty list
+# (`[]`), federation will be denied with all servers. Specifying an empty list (`[]`) here is the
+# recommended way of disabling federation. If unset or null, allows federation with all servers.
+# Note: this does not stop a server from joining rooms that servers not on the whitelist are in.
+# As such, this option is really only useful to establish a "private federation", where a group of
+# servers all whitelist each other and have the same whitelist. Defaults to `null`.
+#
+# Example:
+# federation_domain_whitelist:
+# - lon.example.com
+# - nyc.example.com
+# - syd.example.com
+#
+# --- Federation / federation_whitelist_endpoint_enabled ---
+# *(boolean)* Enables an endpoint for fetching the federation whitelist config. The request method
+# and path is `GET /_synapse/client/v1/config/federation_whitelist`, and the response format is: {
+# "whitelist_enabled": true, // Whether the federation whitelist is being enforced "whitelist": [
+# // Which server names are allowed by the whitelist "example.com" ] } If `whitelist_enabled` is
+# `false` then the server is permitted to federate with all others. The endpoint requires
+# authentication. Defaults to `false`.
+#
+# Example:
+# federation_whitelist_endpoint_enabled: true
+#
+# --- Federation / federation_metrics_domains ---
+# *(array)* Report prometheus metrics on the age of PDUs being sent to and received from the given
+# domains. This can be used to give an idea of "delay" on inbound and outbound federation, though
+# be aware that any delay can be due to problems at either end or with the intermediate network.
+# Defaults to `[]`.
+#
+# Example:
+# federation_metrics_domains:
+# - matrix.org
+# - example.com
+#
+# --- Federation / allow_profile_lookup_over_federation ---
+# *(boolean)* Set to false to disable profile lookup over federation. By default, the Federation
+# API allows other homeservers to obtain profile data of any user on this homeserver. Defaults to
+# `true`.
+#
+# Example:
+# allow_profile_lookup_over_federation: false
+#
+# --- Federation / allow_device_name_lookup_over_federation ---
+# *(boolean)* Set this option to true to allow device display name lookup over federation. By
+# default, the Federation API prevents other homeservers from obtaining the display names of any
+# user devices on this homeserver. Defaults to `false`.
+#
+# Example:
+# allow_device_name_lookup_over_federation: true
+#
+# --- Federation / federation ---
+# *(object)* The federation section defines some sub-options related to federation. The following
+# options are related to configuring timeout and retry logic for one request, independently of the
+# others. Short retry algorithm is used when something or someone will wait for the request to
+# have an answer, while long retry is used for requests that happen in the background, like
+# sending a federation transaction. `destination_*` options control the retry logic when
+# communicating with a specific homeserver destination. Unlike the previous configuration options,
+# these values apply across all requests for a given destination and the state of the backoff is
+# stored in the database. This setting has the following sub-options:
+#
+# Example:
+# federation:
+#  client_timeout: 180s
+#  max_short_retry_delay: 7s
+#  max_long_retry_delay: 100s
+#  max_short_retries: 5
+#  max_long_retries: 20
+#  destination_min_retry_interval: 30s
+#  destination_retry_multiplier: 5
+#  destination_max_retry_interval: 12h
+#
+# ======================================================================
+# Caching
+# ======================================================================
+#
+# --- Caching / event_cache_size ---
+# *(size)* The number of events to cache in memory. Defaults to 10K. Like other caches, this is
+# affected by `caches.global_factor` (see below). For example, the default is 10K and the
+# global_factor default is 0.5. Since 10K * 0.5 is 5K then the event cache size will be 5K. The
+# cache affected by this configuration is named as "\*getEvent\*". Note that this option is not
+# part of the `caches` section. Defaults to `"10K"`.
+#
+# Example:
+# event_cache_size: 15K
+#
+# --- Caching / caches ---
+# *(object)* A cache "factor" is a multiplier that can be applied to each of Synapse's caches in
+# order to increase or decrease the maximum number of entries that can be stored. This setting has
+# the following sub-options: This can also be set by the `SYNAPSE_CACHE_FACTOR` environment
+# variable. Setting by environment variable takes priority over setting through the config file.
+# Defaults to 0.5, which will halve the size of all caches. Note that changing this value also
+# affects the HTTP connection pool. Defaults to `0.5`. These can also be set through environment
+# variables comprised of `SYNAPSE_CACHE_FACTOR_` + the name of the cache in capital letters and
+# underscores. Setting by environment variable takes priority over setting through the config
+# file. Ex. `SYNAPSE_CACHE_FACTOR_GET_USERS_WHO_SHARE_ROOM_WITH_USER=2.0` Some caches have '*' and
+# other characters that are not alphanumeric or underscores. These caches can be named with or
+# without the special characters stripped. For example, to specify the cache factor for
+# `*stateGroupCache*` via an environment variable would be
+# `SYNAPSE_CACHE_FACTOR_STATEGROUPCACHE=2.0`. Defaults to `{}`. *Changed in Synapse 1.62.0*: The
+# default was changed from 0 to 2m. Defaults to `"2m"`. This setting has the following
+# sub-options: * `max_cache_memory_usage`: Sets a ceiling on how much memory the cache can use
+# before caches begin to be continuously evicted. They will continue to be evicted until the
+# memory usage drops below the `target_cache_memory_usage`, set in the setting below, or until the
+# `min_cache_ttl` is hit. Defaults to `null`. * `target_cache_memory_usage`: Sets a rough target
+# for the desired memory usage of the caches. Defaults to `null`. * `min_cache_ttl`: Sets a limit
+# under which newer cache entries are not evicted and is only applied when caches are actively
+# being evicted/`max_cache_memory_usage` has been exceeded. This is to protect hot caches from
+# being emptied while Synapse is evicting due to memory. Defaults to `null`.
+#
+# Example:
+# caches:
+#  global_factor: 1.0
+#  per_cache_factors:
+#  get_users_who_share_room_with_user: 2.0
+#  sync_response_cache_duration: 2m
+#  cache_autotuning:
+#  max_cache_memory_usage: 1024M
+#  target_cache_memory_usage: 758M
+#  min_cache_ttl: 5m
+#
+# ======================================================================
+# Database
+# ======================================================================
+#
+# --- Database / database ---
+# *(object)* The `database` setting defines the database that synapse uses to store all of its
+# data. For more information on using Synapse with Postgres, see [here](../../postgres.md). This
+# setting has the following sub-options: * for
+# [sqlite](https://docs.python.org/3/library/sqlite3.html#sqlite3.connect) * for
+# [postgres](https://www.postgresql.org/docs/current/libpq-connect.html#LIBPQ-PARAMKEYWORDS) * for
+# [the connection
+# pool](https://docs.twistedmatrix.com/en/stable/api/twisted.enterprise.adbapi.ConnectionPool.html#__init__)
+#
+# Example:
+# database:
+#  name: sqlite3
+#  args:
+#  database: /path/to/homeserver.db
+# database:
+#  name: psycopg2
+#  txn_limit: 10000
+#  args:
+#  user: synapse_user
+#  password: secretpassword
+#  dbname: synapse
+#  host: localhost
+#  port: 5432
+#  cp_min: 5
+#  cp_max: 10
+#
+# --- Database / databases ---
+# *(object)* The `databases` option allows specifying a mapping between certain database tables
+# and database host details, spreading the load of a single Synapse instance across multiple
+# database backends. This is often referred to as "database sharding". This option is only
+# supported for PostgreSQL database backends. `databases` is a dictionary of arbitrarily-named
+# database entries. Each entry is equivalent to the value of the `database` homeserver config
+# option (see above), with the addition of a `data_stores` key. `data_stores` is an array of
+# strings that specifies the data store(s) (a defined label for a set of tables) that should be
+# stored on the associated database backend entry. The currently defined values for `data_stores`
+# are: Specifically, that means the following tables: * `state_groups` * `state_group_edges` *
+# `state_groups_state` And the following sequences: * `state_groups_seq_id` All databases will end
+# up with additional tables used for tracking database schema migrations and any pending
+# background updates. Synapse will create these automatically on startup when checking for and/or
+# performing database schema migrations. To migrate an existing database configuration (e.g. all
+# tables on a single database) to a different configuration (e.g. the "main" data store on one
+# database, and "state" on another), do the following: 1. Take a backup of your existing database.
+# Things can and do go wrong and database corruption is no joke! 2. Ensure all pending database
+# migrations have been applied and background updates have run. The simplest way to do this is to
+# use the `update_synapse_database` script supplied with your Synapse installation. ```sh
+# update_synapse_database --database-config homeserver.yaml --run-background-updates ``` 3. Copy
+# over the necessary tables and sequences from one database to the other. Tables relating to
+# database migrations, schemas, schema versions and background updates should **not** be copied.
+# As an example, say that you'd like to split out the "state" data store from an existing database
+# which currently contains all data stores. Simply copy the tables and sequences defined above for
+# the "state" datastore from the existing database to the secondary database. As noted above,
+# additional tables will be created in the secondary database when Synapse is started. 4.
+# Modify/create the `databases` option in your `homeserver.yaml` to match the desired database
+# configuration. 5. Start Synapse. Check that it starts up successfully and that things generally
+# seem to be working. 6. Drop the old tables that were copied in step 3. Only one of the options
+# `database` or `databases` may be specified in your config, but not both. Defaults to `{}`.
+#
+# Example:
+# databases:
+#  basement_box:
+#  name: psycopg2
+#  txn_limit: 10000
+#  data_stores:
+#  - main
+#  args:
+#  user: synapse_user
+#  password: secretpassword
+#  dbname: synapse_main
+#  host: localhost
+#  port: 5432
+#  cp_min: 5
+#  cp_max: 10
+#  my_other_database:
+#  name: psycopg2
+#  txn_limit: 10000
+#  data_stores:
+#  - state
+#  args:
+#  user: synapse_user
+#  password: secretpassword
+#  dbname: synapse_state
+#  host: localhost
+#  port: 5432
+#  cp_min: 5
+#  cp_max: 10
+#
+# ======================================================================
+# Logging
+# ======================================================================
+#
+# --- Logging / log_config ---
+# *(string|null)* This option specifies a yaml python logging config file as described
+# [here](https://docs.python.org/3/library/logging.config.html#configuration-dictionary-schema).
+# Defaults to `null`.
+#
+# Example:
+# log_config: CONFDIR/SERVERNAME.log.config
+#
+# ======================================================================
+# Ratelimiting
+# ======================================================================
+#
+# --- Ratelimiting / rc_message ---
+# *(object)* Ratelimiting settings for client messaging. This is a ratelimiting option for
+# messages that ratelimits sending based on the account the client is using. This setting has the
+# following sub-options: Default configuration: rc_message: per_second: 0.2 burst_count: 10.0
+#
+# Example:
+# rc_message:
+#  per_second: 0.5
+#  burst_count: 15.0
+#
+# --- Ratelimiting / rc_registration ---
+# *(object)* This option ratelimits registration requests based on the client's IP address. This
+# setting has the following sub-options: Default configuration: rc_registration: per_second: 0.17
+# burst_count: 3.0
+#
+# Example:
+# rc_registration:
+#  per_second: 0.15
+#  burst_count: 2.0
+#
+# --- Ratelimiting / rc_registration_token_validity ---
+# *(object)* This option checks the validity of registration tokens that ratelimits requests based
+# on the client's IP address. This setting has the following sub-options: Default configuration:
+# rc_registration_token_validity: per_second: 0.1 burst_count: 5.0
+#
+# Example:
+# rc_registration_token_validity:
+#  per_second: 0.3
+#  burst_count: 6.0
+#
+# --- Ratelimiting / rc_login ---
+# *(object)* This option specifies several limits for login. This setting has the following
+# sub-options: This setting has the following sub-options: * `per_second` (number): Maximum number
+# of requests a client can send per second. * `burst_count` (number): Maximum number of requests a
+# client can send before being throttled. This setting has the following sub-options: *
+# `per_second` (number): Maximum number of requests a client can send per second. * `burst_count`
+# (number): Maximum number of requests a client can send before being throttled. This setting has
+# the following sub-options: * `per_second` (number): Maximum number of requests a client can send
+# per second. * `burst_count` (number): Maximum number of requests a client can send before being
+# throttled.
+#
+# Example:
+# rc_login:
+#  address:
+#  per_second: 0.15
+#  burst_count: 5.0
+#  account:
+#  per_second: 0.18
+#  burst_count: 4.0
+#  failed_attempts:
+#  per_second: 0.19
+#  burst_count: 7.0
+#
+# --- Ratelimiting / rc_admin_redaction ---
+# *(object)* This option sets ratelimiting redactions by room admins. If this is not explicitly
+# set then it uses the same ratelimiting as per `rc_message`. This is useful to allow room admins
+# to deal with abuse quickly. This setting has the following sub-options:
+#
+# Example:
+# rc_admin_redaction:
+#  per_second: 1.0
+#  burst_count: 50.0
+#
+# --- Ratelimiting / rc_joins ---
+# *(object)* This option allows for ratelimiting number of rooms a user can join. This setting has
+# the following sub-options: This setting has the following sub-options: * `per_second` (number):
+# Maximum number of requests a client can send per second. * `burst_count` (number): Maximum
+# number of requests a client can send before being throttled. This setting has the following
+# sub-options: * `per_second` (number): Maximum number of requests a client can send per second. *
+# `burst_count` (number): Maximum number of requests a client can send before being throttled.
+#
+# Example:
+# rc_joins:
+#  local:
+#  per_second: 0.2
+#  burst_count: 15.0
+#  remote:
+#  per_second: 0.03
+#  burst_count: 12.0
+#
+# --- Ratelimiting / rc_joins_per_room ---
+# *(object)* This option allows admins to ratelimit joins to a room based on the number of recent
+# joins (local or remote) to that room. It is intended to mitigate mass-join spam waves which
+# target multiple homeservers. _Added in Synapse 1.64.0._ This setting has the following
+# sub-options: Default configuration: rc_joins_per_room: per_second: 1.0 burst_count: 10.0
+#
+# Example:
+# rc_joins_per_room:
+#  per_second: 1.0
+#  burst_count: 10.0
+#
+# --- Ratelimiting / rc_3pid_validation ---
+# *(object)* This option ratelimits how often a user or IP can attempt to validate a 3PID. This
+# setting has the following sub-options: Default configuration: rc_3pid_validation: per_second:
+# 0.003 burst_count: 5.0
+#
+# Example:
+# rc_3pid_validation:
+#  per_second: 0.003
+#  burst_count: 5.0
+#
+# --- Ratelimiting / rc_invites ---
+# *(object)* This option sets ratelimiting how often invites can be sent in a room or to a
+# specific user. Client requests that invite user(s) when [creating a
+# room](https://spec.matrix.org/v1.2/client-server-api/#post_matrixclientv3createroom) will count
+# against the `rc_invites.per_room` limit, whereas client requests to [invite a single user to a
+# room](https://spec.matrix.org/v1.2/client-server-api/#post_matrixclientv3roomsroomidinvite) will
+# count against both the `rc_invites.per_user` and `rc_invites.per_room` limits. Federation
+# requests to invite a user will count against the `rc_invites.per_user` limit only, as Synapse
+# presumes ratelimiting by room will be done by the sending server. _Changed in version 1.63:_
+# added the `per_issuer` limit. This setting has the following sub-options: This setting has the
+# following sub-options: * `per_second` (number): Maximum number of requests a client can send per
+# second. * `burst_count` (number): Maximum number of requests a client can send before being
+# throttled. This setting has the following sub-options: * `per_second` (number): Maximum number
+# of requests a client can send per second. * `burst_count` (number): Maximum number of requests a
+# client can send before being throttled. This setting has the following sub-options: *
+# `per_second` (number): Maximum number of requests a client can send per second. * `burst_count`
+# (number): Maximum number of requests a client can send before being throttled.
+#
+# Example:
+# rc_invites:
+#  per_room:
+#  per_second: 0.5
+#  burst_count: 5.0
+#  per_user:
+#  per_second: 0.004
+#  burst_count: 3.0
+#  per_issuer:
+#  per_second: 0.5
+#  burst_count: 5.0
+#
+# --- Ratelimiting / rc_third_party_invite ---
+# *(object)* This option ratelimits 3PID invites (i.e. invites sent to a third-party ID such as an
+# email address or a phone number) based on the account that's sending the invite. This setting
+# has the following sub-options: Default configuration: rc_third_party_invite: per_second: 0.2
+# burst_count: 10.0
+#
+# --- Ratelimiting / rc_media_create ---
+# *(object)* This option ratelimits creation of MXC URIs via the `/_matrix/media/v1/create`
+# endpoint based on the account that's creating the media. This setting has the following
+# sub-options: Default configuration: rc_media_create: per_second: 10.0 burst_count: 50.0
+#
+# --- Ratelimiting / rc_federation ---
+# *(object)* Defines limits on federation requests. This setting has the following sub-options:
+#
+# Example:
+# rc_federation:
+#  window_size: 750
+#  sleep_limit: 15
+#  sleep_delay: 400
+#  reject_limit: 40
+#  concurrent: 5
+#
+# --- Ratelimiting / rc_presence ---
+# *(object)* This option sets ratelimiting for presence. This setting has the following
+# sub-options: [`PUT /_matrix/client/v3/presence/{userId}/status`]: This setting has the following
+# sub-options: * `per_second` (number): Maximum number of requests a client can send per second. *
+# `burst_count` (number): Maximum number of requests a client can send before being throttled.
+# Default configuration: rc_presence: per_user: per_second: 0.1 burst_count: 1.0
+#
+# Example:
+# rc_presence:
+#  per_user:
+#  per_second: 0.05
+#  burst_count: 1.0
+#
+# --- Ratelimiting / rc_delayed_event_mgmt ---
+# *(object)* Ratelimiting settings for delayed event management. This is a ratelimiting option
+# that ratelimits attempts to restart, cancel, or view delayed events based on the sending
+# client's account. Attempts to create or send delayed events are ratelimited not by this setting,
+# but by `rc_message`. Setting this to a high value allows clients to make delayed event
+# management requests often (such as repeatedly restarting a delayed event with a short timeout,
+# or restarting several different delayed events all at once) without the risk of being
+# ratelimited. This setting has the following sub-options: Default configuration:
+# rc_delayed_event_mgmt: per_second: 1.0 burst_count: 5.0
+#
+# Example:
+# rc_delayed_event_mgmt:
+#  per_second: 2.0
+#  burst_count: 20.0
+#
+# --- Ratelimiting / rc_reports ---
+# *(object)* Ratelimiting settings for reporting content. This is a ratelimiting option that
+# ratelimits reports made by users about content they see. Setting this to a high value allows
+# users to report content quickly, possibly in duplicate. This can result in higher database
+# usage. This setting has the following sub-options: Default configuration: rc_reports:
+# per_second: 1.0 burst_count: 5.0
+#
+# Example:
+# rc_reports:
+#  per_second: 2.0
+#  burst_count: 20.0
+#
+# --- Ratelimiting / rc_room_creation ---
+# *(object)* Sets rate limits for how often users are able to create rooms. This setting has the
+# following sub-options: Default configuration: rc_room_creation: per_second: 0.016 burst_count:
+# 10.0
+#
+# Example:
+# rc_room_creation:
+#  per_second: 1.0
+#  burst_count: 5.0
+#
+# --- Ratelimiting / rc_user_directory ---
+# *(object)* This option allows admins to ratelimit searches in the user directory. _Added in
+# Synapse 1.145.0._ This setting has the following sub-options: Default configuration:
+# rc_user_directory: per_second: 0.016 burst_count: 200.0
+#
+# --- Ratelimiting / rc_profile ---
+# *(object)* This option allows admins to ratelimit profile lookups by clients. Requests are
+# limited per user when the request is authenticated, otherwise per client IP address. _Added in
+# Synapse 1.162.0._ This setting has the following sub-options: Default configuration: rc_profile:
+# per_second: 1.0 burst_count: 500.0
+#
+# --- Ratelimiting / federation_rr_transactions_per_room_per_second ---
+# *(integer)* Sets outgoing federation transaction frequency for sending read-receipts, per-room.
+# If we end up trying to send out more read-receipts, they will get buffered up into fewer
+# transactions. Defaults to `50`.
+#
+# Example:
+# federation_rr_transactions_per_room_per_second: 40
+#
+# ======================================================================
+# Media Store
+# ======================================================================
+#
+# --- Media Store / enable_authenticated_media ---
+# *(boolean)* When set to true, all subsequent media uploads will be marked as authenticated, and
+# will not be available over legacy unauthenticated media endpoints
+# (`/_matrix/media/(r0|v3|v1)/download` and `/_matrix/media/(r0|v3|v1)/thumbnail`) – requests for
+# authenticated media over these endpoints will result in a 404. All media, including
+# authenticated media, will be available over the authenticated media endpoints
+# `_matrix/client/v1/media/download` and `_matrix/client/v1/media/thumbnail`. Media uploaded prior
+# to setting this option to true will still be available over the legacy endpoints. Note if the
+# setting is switched to false after enabling, media marked as authenticated will be available
+# over legacy endpoints. Defaults to true (previously false). In a future release of Synapse, this
+# option will be removed and become always-on. In all cases, authenticated requests to download
+# media will succeed, but for unauthenticated requests, this case-by-case breakdown describes
+# whether media downloads are permitted: * unauthenticated client or homeserver requesting local
+# media: allowed * unauthenticated client or homeserver requesting remote media: allowed as long
+# as the media is in the cache, or as long as the remote homeserver does not require
+# authentication to retrieve the media * unauthenticated client or homeserver requesting local
+# media: allowed if the media was stored on the server whilst `enable_authenticated_media` was
+# `False` (or in a previous Synapse version where this option did not exist); otherwise denied. *
+# unauthenticated client or homeserver requesting remote media: the same as for local media;
+# allowed if the media was stored on the server whilst `enable_authenticated_media` was `False`
+# (or in a previous Synapse version where this option did not exist); otherwise denied. It is
+# especially notable that media downloaded before this option existed (in older Synapse versions),
+# or whilst this option was set to `False`, will perpetually be available over the legacy,
+# unauthenticated endpoint, even after this option is set to `True`. This is for backwards
+# compatibility with older clients and homeservers that do not yet support requesting
+# authenticated media; those older clients or homeservers will not be cut off from media they can
+# already see. _Changed in Synapse 1.120:_ This option now defaults to `True` when not set,
+# whereas before this version it defaulted to `False`. Defaults to `true`.
+#
+# Example:
+# enable_authenticated_media: false
+#
+# --- Media Store / enable_media_repo ---
+# *(boolean)* Enable the media store service in the Synapse master. Set to false if you are using
+# a separate media store worker. Defaults to `true`.
+#
+# Example:
+# enable_media_repo: false
+#
+# --- Media Store / enable_local_media_storage ---
+# *(boolean)* Enable the local on-disk media storage provider. When disabled, media is stored only
+# in configured `media_storage_providers` and temporary files are used for processing.
+#
+# Example:
+# enable_local_media_storage: false
+#
+# --- Media Store / media_store_path ---
+# *(string)* Directory where uploaded images and attachments are stored. Defaults to
+# `"media_store"`.
+#
+# Example:
+# media_store_path: DATADIR/media_store
+#
+# --- Media Store / max_pending_media_uploads ---
+# *(integer)* How many *pending media uploads* can a given user have? A pending media upload is a
+# created MXC URI that (a) is not expired (the `unused_expires_at` timestamp has not passed) and
+# (b) the media has not yet been uploaded for. Defaults to `5`.
+#
+# Example:
+# max_pending_media_uploads: 5
+#
+# --- Media Store / unused_expiration_time ---
+# *(duration)* How long to wait in milliseconds before expiring created media IDs. Defaults to
+# `"24h"`.
+#
+# Example:
+# unused_expiration_time: 1h
+#
+# --- Media Store / media_storage_providers ---
+# *(array)* Media storage providers allow media to be stored in different locations. Defaults to
+# `[]`. Options for each entry include: This setting has the following sub-options: * `directory`
+# (string): Path to the resource.
+#
+# Example:
+# media_storage_providers:
+# - module: file_system
+#  store_local: false
+#  store_remote: false
+#  store_synchronous: false
+#  config:
+#  directory: /mnt/some/other/directory
+#
+# --- Media Store / max_upload_size ---
+# *(byte size)* The largest allowed upload size in bytes. If you are using a reverse proxy you may
+# also need to set this value in your reverse proxy's config. Notably Nginx has a small max body
+# size by default. See [here](../../reverse_proxy.md) for more on using a reverse proxy with
+# Synapse. Defaults to `"50M"`.
+#
+# Example:
+# max_upload_size: 60M
+#
+# --- Media Store / media_upload_limits ---
+# *(array)* A list of media upload limits defining how much data a given user can upload in a
+# given time period. These limits are applied in addition to the `max_upload_size` limit above
+# (which applies to individual uploads). An empty list means no limits are applied. These settings
+# can be overridden using the `get_media_upload_limits_for_user` module API
+# [callback](../../modules/media_repository_callbacks.md#get_media_upload_limits_for_user).
+# Defaults to `[]`. Options for each entry include:
+#
+# Example:
+# media_upload_limits:
+# - time_period: 1h
+#  max_size: 100M
+#  info_uri: https://example.com/quota#hour
+# - time_period: 1w
+#  max_size: 500M
+#  info_uri: https://example.com/quota
+#  can_upgrade: true
+#
+# --- Media Store / max_image_pixels ---
+# *(byte size)* Maximum number of pixels that will be thumbnailed. Defaults to `"32M"`.
+#
+# Example:
+# max_image_pixels: 35M
+#
+# --- Media Store / remote_media_download_burst_count ---
+# *(byte size)* Remote media downloads are ratelimited using a [leaky bucket
+# algorithm](https://en.wikipedia.org/wiki/Leaky_bucket), where a given "bucket" is keyed to the
+# IP address of the requester when requesting remote media downloads. This configuration option
+# sets the size of the bucket against which the size in bytes of downloads are penalized – if the
+# bucket is full, i.e. a given number of bytes have already been downloaded, further downloads
+# will be denied until the bucket drains. See also `remote_media_download_per_second` which
+# determines the rate at which the "bucket" is emptied and thus has available space to authorize
+# new requests. Defaults to `"500MiB"`.
+#
+# Example:
+# remote_media_download_burst_count: 200M
+#
+# --- Media Store / remote_media_download_per_second ---
+# *(byte size)* Works in conjunction with `remote_media_download_burst_count` to ratelimit remote
+# media downloads – this configuration option determines the rate at which the "bucket" (see
+# above) leaks in bytes per second. As requests are made to download remote media, the size of
+# those requests in bytes is added to the bucket, and once the bucket has reached it's capacity,
+# no more requests will be allowed until a number of bytes has "drained" from the bucket. This
+# setting determines the rate at which bytes drain from the bucket, with the practical effect that
+# the larger the number, the faster the bucket leaks, allowing for more bytes downloaded over a
+# shorter period of time. Defaults to 87KiB per second. See also
+# `remote_media_download_burst_count`. Defaults to `"87KiB"`.
+#
+# Example:
+# remote_media_download_per_second: 40K
+#
+# --- Media Store / prevent_media_downloads_from ---
+# *(array)* A list of domains to never download media from. Media from these domains that is
+# already downloaded will not be deleted, but will be inaccessible to users. This option does not
+# affect admin APIs trying to download/operate on media. This will not prevent the listed domains
+# from accessing media themselves. It simply prevents users on this server from downloading media
+# originating from the listed servers. This will have no effect on media originating from the
+# local server. This only affects media downloaded from other Matrix servers, to control URL
+# previews see [`url_preview_ip_range_blacklist`](#url_preview_ip_range_blacklist) or
+# [`url_preview_url_blacklist`](#url_preview_url_blacklist). Defaults to `[]`.
+#
+# Example:
+# prevent_media_downloads_from:
+# - evil.example.org
+# - evil2.example.org
+#
+# --- Media Store / dynamic_thumbnails ---
+# *(boolean)* Whether to generate new thumbnails on the fly to precisely match the resolution
+# requested by the client. If true then whenever a new resolution is requested by the client the
+# server will generate a new thumbnail. If false the server will pick a thumbnail from a
+# precalculated list. Defaults to `false`.
+#
+# Example:
+# dynamic_thumbnails: true
+#
+# --- Media Store / thumbnail_sizes ---
+# *(array)* List of thumbnails to precalculate when an image is uploaded. Options for each entry
+# include: Default configuration: thumbnail_sizes: - width: 32 height: 32 method: crop - width: 96
+# height: 96 method: crop - width: 320 height: 240 method: scale - width: 640 height: 480 method:
+# scale - width: 800 height: 600 method: scale
+#
+# --- Media Store / media_retention ---
+# *(object)* Controls whether local media and entries in the remote media cache (media that is
+# downloaded from other homeservers) should be removed under certain conditions, typically for the
+# purpose of saving space. Purging media files will be the carried out by the media worker (that
+# is, the worker that has the `enable_media_repo` homeserver config option set to `true`). This
+# may be the main process. The `media_retention.local_media_lifetime` and
+# `media_retention.remote_media_lifetime` config options control whether media will be purged if
+# it has not been accessed in a given amount of time. Note that media is "accessed" when loaded in
+# a room in a client, or otherwise downloaded by a local or remote user. If the media has never
+# been accessed, the media's creation time is used instead. Both thumbnails and the original media
+# will be removed. If either of these options are unset, then media of that type will not be
+# purged. Local or cached remote media that has been
+# [quarantined](../../admin_api/media_admin_api.md#quarantining-media-in-a-room) will not be
+# deleted. Similarly, local media that has been marked as [protected from
+# quarantine](../../admin_api/media_admin_api.md#protecting-media-from-being-quarantined) will not
+# be deleted. This setting has the following sub-options:
+#
+# Example:
+# media_retention:
+#  local_media_lifetime: 90d
+#  remote_media_lifetime: 14d
+#
+# --- Media Store / url_preview_enabled ---
+# *(boolean)* This setting determines whether the preview URL API is enabled. Set to true to
+# enable. If enabled you must specify a `url_preview_ip_range_blacklist` blacklist. Defaults to
+# `false`.
+#
+# Example:
+# url_preview_enabled: true
+#
+# --- Media Store / url_preview_ip_range_blacklist ---
+# *(array|null)* List of IP address CIDR ranges that the URL preview spider is denied from
+# accessing. There are no defaults: you must explicitly specify a list for URL previewing to work.
+# You should specify any internal services in your network that you do not want synapse to try to
+# connect to, otherwise anyone in any Matrix room could cause your synapse to issue arbitrary GET
+# requests to your internal services, causing serious security issues. (0.0.0.0 and :: are always
+# blacklisted, whether or not they are explicitly listed here, since they correspond to unroutable
+# addresses.) This must be specified if `url_preview_enabled` is set. It is recommended that you
+# use the following example list as a starting point. Note: The value is ignored when an HTTP
+# proxy is in use. Defaults to `null`.
+#
+# Example:
+# url_preview_ip_range_blacklist:
+# - 127.0.0.0/8
+# - 10.0.0.0/8
+# - 172.16.0.0/12
+# - 192.168.0.0/16
+# - 100.64.0.0/10
+# - 192.0.0.0/24
+# - 169.254.0.0/16
+# - 192.88.99.0/24
+# - 198.18.0.0/15
+# - 192.0.2.0/24
+# - 198.51.100.0/24
+# - 203.0.113.0/24
+# - 224.0.0.0/4
+# - ::1/128
+# - fe80::/10
+# - fc00::/7
+# - 2001:db8::/32
+# - ff00::/8
+# - fec0::/10
+#
+# --- Media Store / url_preview_ip_range_whitelist ---
+# *(array)* This option sets a list of IP address CIDR ranges that the URL preview spider is
+# allowed to access even if they are specified in `url_preview_ip_range_blacklist`. This is useful
+# for specifying exceptions to wide-ranging blacklisted target IP ranges – e.g. for enabling URL
+# previews for a specific private website only visible in your network. Defaults to `[]`.
+#
+# Example:
+# url_preview_ip_range_whitelist:
+# - 192.168.1.1
+#
+# --- Media Store / url_preview_url_blacklist ---
+# *(array)* Optional list of URL matches that the URL preview spider is denied from accessing.
+# This is a usability feature, not a security one. You should use `url_preview_ip_range_blacklist`
+# in preference to this, otherwise someone could define a public DNS entry that points to a
+# private IP address and circumvent the blacklist. Applications that perform redirects or serve
+# different content when detecting that Synapse is accessing them can also bypass the blacklist.
+# This is more useful if you know there is an entire shape of URL that you know that you do not
+# want Synapse to preview. Each list entry is a dictionary of url component attributes as returned
+# by urlparse.urlsplit as applied to the absolute form of the URL. See
+# [here](https://docs.python.org/2/library/urlparse.html#urlparse.urlsplit) for more information.
+# Some examples are: The values of the dictionary are treated as a filename match pattern applied
+# to that component of URLs, unless they start with a ^ in which case they are treated as a
+# regular expression match. If all the specified component matches for a given list item succeed,
+# the URL is blacklisted. Defaults to `[]`.
+#
+# Example:
+# url_preview_url_blacklist:
+# - username: '*'
+# - netloc: google.com
+# - netloc: '*.google.com'
+# - scheme: http
+# - netloc: www.acme.com
+#  path: /foo
+# - netloc: ^[0-9]+.[0-9]+.[0-9]+.[0-9]+$
+#
+# --- Media Store / max_spider_size ---
+# *(byte size)* The largest allowed URL preview spidering size in bytes. Defaults to `"10M"`.
+#
+# Example:
+# max_spider_size: 8M
+#
+# --- Media Store / url_preview_accept_language ---
+# *(array)* A list of values for the Accept-Language HTTP header used when downloading webpages
+# during URL preview generation. This allows Synapse to specify the preferred languages that URL
+# previews should be in when communicating with remote servers. Each value is a IETF language tag;
+# a 2-3 letter identifier for a language, optionally followed by subtags separated by `-`,
+# specifying a country or region variant. Multiple values can be provided, and a weight can be
+# added to each by using quality value syntax (;q=). `*` translates to any language. Default
+# configuration: url_preview_accept_language: - en
+#
+# Example:
+# url_preview_accept_language:
+# - en-UK
+# - en-US;q=0.9
+# - fr;q=0.8
+# - '*;q=0.7'
+#
+# --- Media Store / oembed ---
+# *(object)* oEmbed allows for easier embedding content from a website. It can be used for
+# generating URLs previews of services which support it. A default list of oEmbed providers is
+# included with Synapse. This setting has the following sub-options:
+#
+# Example:
+# oembed:
+#  disable_default_providers: true
+#  additional_providers:
+#  - oembed/my_providers.json
+#
+# ======================================================================
+# Captcha
+# ======================================================================
+#
+# --- Captcha / recaptcha_public_key ---
+# *(string|null)* This homeserver's ReCAPTCHA public key. Must be specified if
+# [`enable_registration_captcha`](#enable_registration_captcha) is enabled. Defaults to `null`.
+#
+# Example:
+# recaptcha_public_key: YOUR_PUBLIC_KEY
+#
+# --- Captcha / recaptcha_public_key_path ---
+# *(string|null)* An alternative to [`recaptcha_public_key`](#recaptcha_public_key): allows the
+# public key to be specified in an external file. The file should be a plain text file, containing
+# only the public key. Synapse reads the public key from the given file once at startup. _Added in
+# Synapse 1.135.0._ Defaults to `null`.
+#
+# Example:
+# recaptcha_public_key_path: /path/to/key/file
+#
+# --- Captcha / recaptcha_private_key ---
+# *(string|null)* This homeserver's ReCAPTCHA private key. Must be specified if
+# [`enable_registration_captcha`](#enable_registration_captcha) is enabled. Defaults to `null`.
+#
+# Example:
+# recaptcha_private_key: YOUR_PRIVATE_KEY
+#
+# --- Captcha / recaptcha_private_key_path ---
+# *(string|null)* An alternative to [`recaptcha_private_key`](#recaptcha_private_key): allows the
+# private key to be specified in an external file. The file should be a plain text file,
+# containing only the private key. Synapse reads the private key from the given file once at
+# startup. _Added in Synapse 1.135.0._ Defaults to `null`.
+#
+# Example:
+# recaptcha_private_key_path: /path/to/key/file
+#
+# --- Captcha / enable_registration_captcha ---
+# *(boolean)* Set to `true` to require users to complete a CAPTCHA test when registering an
+# account. Requires a valid ReCaptcha public/private key. Note that
+# [`enable_registration`](#enable_registration) must also be set to allow account registration.
+# Defaults to `false`.
+#
+# Example:
+# enable_registration_captcha: true
+#
+# --- Captcha / recaptcha_siteverify_api ---
+# *(string)* The API endpoint to use for verifying `m.login.recaptcha` responses. Defaults to
+# `"https://www.recaptcha.net/recaptcha/api/siteverify"`.
+#
+# Example:
+# recaptcha_siteverify_api: https://my.recaptcha.site
+#
+# ======================================================================
+# TURN
+# ======================================================================
+#
+# --- TURN / turn_uris ---
+# *(array)* The public URIs of the TURN server to give to clients. Defaults to `[]`.
+#
+# Example:
+# turn_uris:
+# - turn:example.org
+#
+# --- TURN / turn_shared_secret ---
+# *(string|null)* The shared secret used to compute passwords for the TURN server. Defaults to
+# `null`.
+#
+# Example:
+# turn_shared_secret: YOUR_SHARED_SECRET
+#
+# --- TURN / turn_shared_secret_path ---
+# *(string|null)* An alternative to [`turn_shared_secret`](#turn_shared_secret): allows the shared
+# secret to be specified in an external file. The file should be a plain text file, containing
+# only the shared secret. Synapse reads the shared secret from the given file once at startup.
+# _Added in Synapse 1.116.0._ Defaults to `null`.
+#
+# Example:
+# turn_shared_secret_path: /path/to/secrets/file
+#
+# --- TURN / turn_username ---
+# *(string|null)* TURN server username if not using a token. Defaults to `null`.
+#
+# Example:
+# turn_username: TURNSERVER_USERNAME
+#
+# --- TURN / turn_password ---
+# *(string|null)* TURN server password if not using a token. Defaults to `null`.
+#
+# Example:
+# turn_password: TURNSERVER_PASSWORD
+#
+# --- TURN / turn_user_lifetime ---
+# *(duration)* How long generated TURN credentials last. Defaults to `"1h"`.
+#
+# Example:
+# turn_user_lifetime: 2h
+#
+# --- TURN / turn_allow_guests ---
+# *(boolean)* Whether guests should be allowed to use the TURN server. If false, VoIP will be
+# unreliable for guests. However, it does introduce a slight security risk as it allows users to
+# connect to arbitrary endpoints without having first signed up for a valid account (e.g. by
+# passing a CAPTCHA). Defaults to `true`.
+#
+# Example:
+# turn_allow_guests: false
+#
+# --- TURN / matrix_rtc ---
+# *(object)* Options related to MatrixRTC. Defaults to `{}`. This setting has the following
+# sub-options: Options for each entry include: * `type` (string): The type of transport to
+# advertise to clients. - Transports of type `m.livekit` advertise the stable transport based on
+# LiveKit's selective forwarding unit (SFU). - Transports of type `livekit` advertise the unstable
+# version of the LiveKit-based transport. This type is deprecated and should only be used when
+# backwards compatibility for clients that don't yet support the stable transport is required. *
+# `url` (string): The WebSocket URL of the LiveKit SFU. If `type` is "m.livekit", this is
+# required. If `type` is "livekit", either this or `livekit_service_url` is required. Clients that
+# support `url` will use the Client-Server API to (indirectly) interact with the LiveKit
+# authorization service. The service needs to be set up as an application service in order to
+# support these endpoints. See https://github.com/element-hq/lk-jwt-service for further details. *
+# `livekit_service_url` (string): Deprecated. The HTTP URL of the LiveKit authorization service.
+# If `type` is "livekit", either this or `url` is required. Clients that don't support `url` will
+# use `livekit_service_url` to directly interact with the LiveKit authorization service. This mode
+# of operation is deprecated and should only be used for backwards compatibility. By default,
+# Synapse serves the stable endpoints itself and always advertises the feature flag, regardless of
+# this option, as it doesn't include an SFU of its own. This only lets users obtain tokens for the
+# SFUs of _other_ homeservers over federation. When an SFU is configured and
+# https://github.com/element-hq/lk-jwt-service is set up as an application service, it proxies all
+# [MSC4195](https://github.com/matrix-org/matrix-spec-proposals/pull/4195) endpoints instead and
+# skips Synapse's default implementation. In this case, the feature flag is only advertised if
+# this option is set to `true`, which should be done if at least version 0.10.0 of lk-jwt-service
+# is used. Earlier versions don't include the stable endpoints. Defaults to `false`.
+#
+# Example:
+# matrix_rtc:
+#  transports:
+#  - type: m.livekit
+#  url: wss://livekit.example.com
+#  - type: livekit
+#  url: wss://livekit.example.com
+#  livekit_service_url: https://matrix-rtc.example.com/livekit/jwt
+#  advertise_msc4195_stable: true
+#
+# ======================================================================
+# Registration
+# ======================================================================
+#
+# --- Registration / enable_registration ---
+# *(boolean)* Enable registration for new users. It is highly recommended that if you enable
+# registration, you set one or more or the following options, to avoid abuse of your server by
+# "bots": (In order to enable registration without any verification, you must also set
+# [`enable_registration_without_verification`](#enable_registration_without_verification).) Note
+# that even if this setting is disabled, new accounts can still be created via the admin API if
+# [`registration_shared_secret`](#registration_shared_secret) is set. Defaults to `false`.
+#
+# Example:
+# enable_registration: true
+#
+# --- Registration / enable_registration_without_verification ---
+# *(boolean)* Enable registration without email or captcha verification. Note: this option is
+# *not* recommended, as registration without verification is a known vector for spam and abuse.
+# Has no effect unless [`enable_registration`](#enable_registration) is also enabled. Defaults to
+# `false`.
+#
+# Example:
+# enable_registration_without_verification: true
+#
+# --- Registration / registrations_require_3pid ---
+# *(array)* If this is set, users must provide all of the specified types of
+# [3PID](https://spec.matrix.org/latest/appendices/#3pid-types) when registering an account. Note
+# that [`enable_registration`](#enable_registration) must also be set to allow account
+# registration. Defaults to `[]`.
+#
+# Example:
+# registrations_require_3pid:
+# - email
+# - msisdn
+#
+# --- Registration / disable_msisdn_registration ---
+# *(boolean)* Explicitly disable asking for MSISDNs from the registration flow (overrides
+# `registrations_require_3pid` if MSISDNs are set as required). Defaults to `false`.
+#
+# Example:
+# disable_msisdn_registration: true
+#
+# --- Registration / allowed_local_3pids ---
+# *(array|null)* Mandate that users are only allowed to associate certain formats of 3PIDs with
+# accounts on this server, as specified by the `medium` and `pattern` sub-options. `pattern` is a
+# [Perl-like regular expression](https://docs.python.org/3/library/re.html#module-re). More
+# information about 3PIDs, allowed `medium` types and their `address` syntax can be found [in the
+# Matrix spec](https://spec.matrix.org/latest/appendices/#3pid-types). Defaults to `null`. Options
+# for each entry include:
+#
+# Example:
+# allowed_local_3pids:
+# - medium: email
+#  pattern: ^[^@]+@matrix\.org$
+# - medium: email
+#  pattern: ^[^@]+@vector\.im$
+# - medium: msisdn
+#  pattern: ^44\d{10}$
+#
+# --- Registration / enable_3pid_lookup ---
+# *(boolean)* Enable 3PIDs lookup requests to identity servers from this server. Defaults to
+# `true`.
+#
+# Example:
+# enable_3pid_lookup: false
+#
+# --- Registration / registration_requires_token ---
+# *(boolean)* Require users to submit a token during registration. Tokens can be managed using the
+# admin [API](../administration/admin_api/registration_tokens.md). Disabling this option will not
+# delete any tokens previously generated. Note that [`enable_registration`](#enable_registration)
+# must also be set to allow account registration. Defaults to `false`.
+#
+# Example:
+# registration_requires_token: true
+#
+# --- Registration / registration_shared_secret ---
+# *(string|null)* If set, allows registration of standard or admin accounts by anyone who has the
+# shared secret, even if [`enable_registration`](#enable_registration) is not set. This is
+# primarily intended for use with the `register_new_matrix_user` script (see [Registering a
+# user](../../setup/installation.md#registering-a-user)); however, the interface is
+# [documented](../../admin_api/register_api.html). Replacing an existing
+# `registration_shared_secret` with a new one requires users of the [Shared-Secret Registration
+# API](../../admin_api/register_api.html) to start using the new secret for requesting any further
+# one-time nonces. > ⚠️ **Warning** – The additional consequences of replacing
+# [`macaroon_secret_key`](#macaroon_secret_key) will apply in case it delegates to
+# `registration_shared_secret`. See also
+# [`registration_shared_secret_path`](#registration_shared_secret_path). Defaults to `null`.
+#
+# Example:
+# registration_shared_secret: 
+#
+# --- Registration / registration_shared_secret_path ---
+# *(string|null)* An alternative to [`registration_shared_secret`](#registration_shared_secret):
+# allows the shared secret to be specified in an external file. The file should be a plain text
+# file, containing only the shared secret. If this file does not exist, Synapse will create a new
+# shared secret on startup and store it in this file. _Added in Synapse 1.67.0._ Defaults to
+# `null`.
+#
+# Example:
+# registration_shared_secret_path: /path/to/secrets/file
+#
+# --- Registration / bcrypt_rounds ---
+# *(integer)* Set the number of bcrypt rounds used to generate password hash. Larger numbers
+# increase the work factor needed to generate the hash. The default number is 12 (which equates to
+# 2^12 rounds). N.B. that increasing this will exponentially increase the time required to
+# register or login - e.g. 24 => 2^24 rounds which will take >20 mins. Defaults to `12`.
+#
+# Example:
+# bcrypt_rounds: 14
+#
+# --- Registration / allow_guest_access ---
+# *(boolean)* Allows users to register as guests without a password/email/etc, and participate in
+# rooms hosted on this server which have been made accessible to anonymous users. Defaults to
+# `false`.
+#
+# Example:
+# allow_guest_access: true
+#
+# --- Registration / default_identity_server ---
+# *(string|null)* The identity server which we suggest that clients should use when users log in
+# on this server. (By default, no suggestion is made, so it is left up to the client. This setting
+# is ignored unless `public_baseurl` is also explicitly set.) Defaults to `null`.
+#
+# Example:
+# default_identity_server: https://matrix.org
+#
+# --- Registration / account_threepid_delegates ---
+# *(object)* Delegate verification of phone numbers to an identity server. When a user wishes to
+# add a phone number to their account, we need to verify that they actually own that phone number,
+# which requires sending them a text message (SMS). Currently Synapse does not support sending
+# those texts itself and instead delegates the task to an identity server. The base URI for the
+# identity server to be used is specified by the `account_threepid_delegates.msisdn` option. If
+# this is left unspecified, Synapse will not allow users to add phone numbers to their account.
+# (Servers handling the these requests must answer the `/requestToken` endpoints defined by the
+# Matrix Identity Service API
+# [specification](https://matrix.org/docs/spec/identity_service/latest).) Defaults to `{}`. This
+# setting has the following sub-options:
+#
+# Example:
+# account_threepid_delegates:
+#  msisdn: http://localhost:8090
+#
+# --- Registration / enable_set_displayname ---
+# *(boolean)* Whether users are allowed to change their displayname after it has been initially
+# set. Useful when provisioning users based on the contents of a third-party directory. Does not
+# apply to server administrators. Defaults to `true`.
+#
+# Example:
+# enable_set_displayname: false
+#
+# --- Registration / enable_set_avatar_url ---
+# *(boolean)* Whether users are allowed to change their avatar after it has been initially set.
+# Useful when provisioning users based on the contents of a third-party directory. Does not apply
+# to server administrators. Defaults to `true`.
+#
+# Example:
+# enable_set_avatar_url: false
+#
+# --- Registration / enable_3pid_changes ---
+# *(boolean)* Whether users can change the third-party IDs associated with their accounts (email
+# address and msisdn). Defaults to `true`.
+#
+# Example:
+# enable_3pid_changes: false
+#
+# --- Registration / auto_join_rooms ---
+# *(array)* Users who register on this homeserver will automatically be joined to the rooms listed
+# under this option. By default, any room aliases included in this list will be created as a
+# publicly joinable room when the first user registers for the homeserver. If the room already
+# exists, make certain it is a publicly joinable room, i.e. the join rule of the room must be set
+# to `public`. You can find more options relating to auto-joining rooms below. Invite-only rooms
+# can also be auto-joined when setting `auto_join_mxid_localpart` to a user who's part of the
+# invite-only rooms. As Spaces are just rooms under the hood, Space aliases may also be used.
+# Defaults to `[]`.
+#
+# Example:
+# auto_join_rooms:
+# - '#exampleroom:example.com'
+# - '#anotherexampleroom:example.com'
+#
+# --- Registration / autocreate_auto_join_rooms ---
+# *(boolean)* Where `auto_join_rooms` are specified, setting this flag ensures that the rooms
+# exist by creating them when the first user on the homeserver registers. This option will not
+# create Spaces. By default the auto-created rooms are publicly joinable from any federated
+# server. Use the `autocreate_auto_join_rooms_federated` and `autocreate_auto_join_room_preset`
+# settings to customise this behaviour. Setting to false means that if the rooms are not manually
+# created, users cannot be auto-joined since they do not exist. Defaults to `true`.
+#
+# Example:
+# autocreate_auto_join_rooms: false
+#
+# --- Registration / autocreate_auto_join_rooms_federated ---
+# *(boolean)* Whether the rooms listed in `auto_join_rooms` that are auto-created are available
+# via federation. Only has an effect if `autocreate_auto_join_rooms` is true. Note that whether a
+# room is federated cannot be modified after creation. If true, the room will be joinable from
+# other servers. If false, users from other homeservers are prevented from joining these rooms.
+# Defaults to `true`.
+#
+# Example:
+# autocreate_auto_join_rooms_federated: false
+#
+# --- Registration / autocreate_auto_join_room_preset ---
+# *(string)* The room preset to use when auto-creating one of `auto_join_rooms`. Only has an
+# effect if `autocreate_auto_join_rooms` is true. Possible values for this option are: Each preset
+# will set up a room in the same manner as if it were provided as the `preset` parameter when
+# calling the [`POST
+# /_matrix/client/v3/createRoom`](https://spec.matrix.org/latest/client-server-api/#post_matrixclientv3createroom)
+# Client-Server API endpoint. If a value of "private_chat" or "trusted_private_chat" is used then
+# `auto_join_mxid_localpart` must also be configured. Defaults to `"public_chat"`.
+#
+# Example:
+# autocreate_auto_join_room_preset: private_chat
+#
+# --- Registration / auto_join_mxid_localpart ---
+# *(string|null)* The local part of the user id which is used to create `auto_join_rooms` if
+# `autocreate_auto_join_rooms` is true. If this is not provided then the initial user account that
+# registers will be used to create the rooms. The user id is also used to invite new users to any
+# auto-join rooms which are set to invite-only. It *must* be configured if
+# `autocreate_auto_join_room_preset` is set to "private_chat" or "trusted_private_chat". Note that
+# this must be specified in order for new users to be correctly invited to any auto-join rooms
+# which have been set to invite-only (either at the time of creation or subsequently). Note that,
+# if the room already exists, this user must be joined and have the appropriate permissions to
+# invite new members. Defaults to `null`.
+#
+# Example:
+# auto_join_mxid_localpart: system
+#
+# --- Registration / auto_join_rooms_for_guests ---
+# *(boolean)* When `auto_join_rooms` is specified, setting this flag to false prevents guest
+# accounts from being automatically joined to the rooms. Defaults to `true`.
+#
+# Example:
+# auto_join_rooms_for_guests: false
+#
+# --- Registration / inhibit_user_in_use_error ---
+# *(boolean)* Whether to inhibit errors raised when registering a new account if the user ID
+# already exists. If turned on, requests to `/register/available` will always show a user ID as
+# available, and Synapse won't raise an error when starting a registration with a user ID that
+# already exists. However, Synapse will still raise an error if the registration completes and the
+# username conflicts. Defaults to `false`.
+#
+# Example:
+# inhibit_user_in_use_error: true
+#
+# --- Registration / allow_underscore_prefixed_registration ---
+# *(boolean)* Whether users are allowed to register with a underscore-prefixed localpart. By
+# default, AppServices use prefixes like `_example` to namespace their associated ghost users. If
+# turned on, this may result in clashes or confusion. Useful when provisioning users from an
+# external identity provider. Defaults to `false`.
+#
+# Example:
+# allow_underscore_prefixed_registration: true
+#
+# ======================================================================
+# User session management
+# ======================================================================
+#
+# --- User session management / session_lifetime ---
+# *(duration)* Time that a user's session remains valid for, after they log in. Note that this is
+# not currently compatible with guest logins. Note also that this is calculated at login time:
+# changes are not applied retrospectively to users who have already logged in. Defaults to
+# `"infinity"`.
+#
+# Example:
+# session_lifetime: 24h
+#
+# --- User session management / refreshable_access_token_lifetime ---
+# *(duration)* Time that an access token remains valid for, if the session is using refresh
+# tokens. For more information about refresh tokens, please see the
+# [manual](user_authentication/refresh_tokens.md). Note that this only applies to clients which
+# advertise support for refresh tokens. Note also that this is calculated at login time and
+# refresh time: changes are not applied to existing sessions until they are refreshed. Defaults to
+# `"5m"`.
+#
+# Example:
+# refreshable_access_token_lifetime: 10m
+#
+# --- User session management / refresh_token_lifetime ---
+# *(duration)* Time that a refresh token remains valid for (provided that it is not exchanged for
+# another one first). This option can be used to automatically log-out inactive sessions. Please
+# see the manual for more information. Note also that this is calculated at login time and refresh
+# time: changes are not applied to existing sessions until they are refreshed. Defaults to
+# `"infinity"`.
+#
+# Example:
+# refresh_token_lifetime: 24h
+#
+# --- User session management / nonrefreshable_access_token_lifetime ---
+# *(duration)* Time that an access token remains valid for, if the session is NOT using refresh
+# tokens. Please note that not all clients support refresh tokens, so setting this to a short
+# value may be inconvenient for some users who will then be logged out frequently. Note also that
+# this is calculated at login time: changes are not applied retrospectively to existing sessions
+# for users that have already logged in. Defaults to `"infinity"`.
+#
+# Example:
+# nonrefreshable_access_token_lifetime: 24h
+#
+# --- User session management / ui_auth ---
+# The amount of time to allow a user-interactive authentication session to be active. This
+# defaults to 0, meaning the user is queried for their credentials before every action, but this
+# can be overridden to allow a single validation to be re-used. This weakens the protections
+# afforded by the user-interactive authentication process, by allowing for multiple (and
+# potentially different) operations to use the same validation session. This is ignored for
+# potentially "dangerous" operations (including deactivating an account, modifying an account
+# password, adding a 3PID, and minting additional login tokens). Use the `session_timeout`
+# sub-option here to change the time allowed for credential validation. Defaults to `0`.
+#
+# Example:
+# ui_auth:
+#  session_timeout: 15s
+#
+# --- User session management / login_via_existing_session ---
+# *(object)* Matrix supports the ability of an existing session to mint a login token for another
+# client. Synapse disables this by default as it has security ramifications – a malicious client
+# could use the mechanism to spawn more than one session. This setting has the following
+# sub-options:
+#
+# Example:
+# login_via_existing_session:
+#  enabled: true
+#  require_ui_auth: false
+#  token_timeout: 5m
+#
+# ======================================================================
+# Metrics
+# ======================================================================
+#
+# --- Metrics / enable_metrics ---
+# *(boolean)* Set to true to enable collection and rendering of performance metrics. Defaults to
+# `false`.
+#
+# Example:
+# enable_metrics: true
+#
+# --- Metrics / sentry ---
+# *(object)* Use this option to enable sentry integration. Provide the DSN assigned to you by
+# sentry with the `dsn` setting. An optional `environment` field can be used to specify an
+# environment. This allows for log maintenance based on different environments, ensuring better
+# organization and analysis. NOTE: While attempts are made to ensure that the logs don't contain
+# any sensitive information, this cannot be guaranteed. By enabling this option the sentry server
+# may therefore receive sensitive information, and it in turn may then disseminate sensitive
+# information through insecure notification channels if so configured. This setting has the
+# following sub-options:
+#
+# Example:
+# sentry:
+#  environment: production
+#  dsn: '...'
+#
+# --- Metrics / metrics_flags ---
+# *(object)* Flags to enable Prometheus metrics which are not suitable to be enabled by default,
+# either for performance reasons or limited use. Currently the only option is `known_servers`.
+# This setting has the following sub-options:
+#
+# Example:
+# metrics_flags:
+#  known_servers: true
+#
+# --- Metrics / report_stats ---
+# *(boolean)* Whether or not to report homeserver usage statistics. This is originally set when
+# generating the config. Set this option to true or false to change the current behavior. See
+# [Reporting Homeserver Usage
+# Statistics](../administration/monitoring/reporting_homeserver_usage_statistics.md) for
+# information on what data is reported. Statistics will be reported 5 minutes after Synapse
+# starts, and then every 3 hours after that. Defaults to `false`.
+#
+# Example:
+# report_stats: true
+#
+# --- Metrics / report_stats_endpoint ---
+# *(string)* The endpoint to report homeserver usage statistics to. Defaults to
+# `"https://matrix.org/report-usage-stats/push"`.
+#
+# Example:
+# report_stats_endpoint: https://example.com/report-usage-stats/push
+#
+# ======================================================================
+# API Configuration
+# ======================================================================
+#
+# --- API Configuration / room_prejoin_state ---
+# *(object)* This setting controls the state that is shared with users upon receiving an invite to
+# a room, or in reply to a knock on a room. By default, the following state events are shared with
+# users: - `m.room.join_rules` - `m.room.canonical_alias` - `m.room.avatar` - `m.room.encryption`
+# - `m.room.name` - `m.room.create` - `m.room.topic` This setting has the following sub-options:
+# Each entry in this list should be either a single string or a list of two strings. * A
+# standalone string `t` represents all events with type `t` (i.e. with no restrictions on state
+# keys). * A pair of strings `[t, s]` represents a single event with type `t` and state key `s`.
+# The same type can appear in two entries with different state keys: in this situation, both state
+# keys are included in prejoin state. Defaults to `[]`.
+#
+# Example:
+# room_prejoin_state:
+#  disable_default_event_types: false
+#  additional_event_types:
+#  - org.example.custom.event.typeA
+#  - - org.example.custom.event.typeB
+#  - foo
+#  - - org.example.custom.event.typeC
+#  - bar
+#  - - org.example.custom.event.typeC
+#  - baz
+#
+# --- API Configuration / track_puppeted_user_ips ---
+# *(boolean)* We record the IP address of clients used to access the API for various reasons,
+# including displaying it to the user in the "Where you're signed in" dialog. By default, when
+# puppeting another user via the admin API, the client IP address is recorded against the user who
+# created the access token (ie, the admin user), and *not* the puppeted user. Set this option to
+# true to also record the IP address against the puppeted user. (This also means that the puppeted
+# user will count as an "active" user for the purpose of monthly active user tracking – see
+# `limit_usage_by_mau` etc above.) Defaults to `false`.
+#
+# Example:
+# track_puppeted_user_ips: true
+#
+# --- API Configuration / app_service_config_files ---
+# *(array)* A list of application service config files to use. Defaults to `[]`.
+#
+# Example:
+# app_service_config_files:
+# - app_service_1.yaml
+# - app_service_2.yaml
+#
+# --- API Configuration / track_appservice_user_ips ---
+# *(boolean)* Set to true to enable tracking of application service IP addresses. Implicitly
+# enables MAU tracking for application service users. Defaults to `false`.
+#
+# Example:
+# track_appservice_user_ips: true
+#
+# --- API Configuration / use_appservice_legacy_authorization ---
+# *(boolean)* Whether to send the application service access tokens via the `access_token` query
+# parameter per older versions of the Matrix specification. Defaults to false. Set to true to
+# enable sending access tokens via a query parameter. Defaults to `false`.
+#
+# Example:
+# use_appservice_legacy_authorization: true
+#
+# --- API Configuration / macaroon_secret_key ---
+# *(string|null)* A secret which is used to sign - access token for guest users, - short-term
+# login token used during SSO logins (OIDC or SAML2) and - token used for unsubscribing from email
+# notifications. If none is specified, the `registration_shared_secret` is used, if one is given;
+# otherwise, a secret key is derived from the signing key. > ⚠️ **Warning** – Replacing an
+# existing `macaroon_secret_key` with a new one will lead to invalidation of access tokens for all
+# guest users. It will also break unsubscribe links in emails sent before the change. An unlucky
+# user might encounter a broken SSO login flow and would have to start again. Defaults to `null`.
+#
+# Example:
+# macaroon_secret_key: 
+#
+# --- API Configuration / macaroon_secret_key_path ---
+# *(string|null)* An alternative to [`macaroon_secret_key`](#macaroon_secret_key): allows the
+# secret key to be specified in an external file. The file should be a plain text file, containing
+# only the secret key. Synapse reads the secret key from the given file once at startup. _Added in
+# Synapse 1.121.0._ Defaults to `null`.
+#
+# Example:
+# macaroon_secret_key_path: /path/to/secrets/file
+#
+# --- API Configuration / form_secret ---
+# *(string|null)* A secret which is used to calculate HMACs for form values, to stop falsification
+# of values. Must be specified for the User Consent forms to work. Replacing an existing
+# `form_secret` with a new one might break the user consent page for an unlucky user and require
+# them to reopen the page from a new link. Defaults to `null`.
+#
+# Example:
+# form_secret: 
+#
+# --- API Configuration / form_secret_path ---
+# *(string|null)* An alternative to [`form_secret`](#form_secret): allows the secret to be
+# specified in an external file. The file should be a plain text file, containing only the secret.
+# Synapse reads the secret from the given file once at startup. _Added in Synapse 1.126.0._
+# Defaults to `null`.
+#
+# Example:
+# form_secret_path: /path/to/secrets/file
+#
+# ======================================================================
+# Signing Keys
+# ======================================================================
+#
+# --- Signing Keys / signing_key_path ---
+# *(string|null)* Path to the signing key to sign events and federation requests with. Defaults to
+# `null`.
+#
+# Example:
+# signing_key_path: CONFDIR/SERVERNAME.signing.key
+#
+# --- Signing Keys / old_signing_keys ---
+# *(object)* The keys that the server used to sign messages with but won't use to sign new
+# messages. It is possible to build an entry from an old `signing.key` file using the
+# `export_signing_key` script which is provided with synapse. If you have lost the private key
+# file, you can ask another server you trust to tell you the public keys it has seen from your
+# server. To fetch the keys from `matrix.org`, try something like: curl
+# https://matrix-federation.matrix.org/_matrix/key/v2/query/myserver.example.com | jq
+# '.server_keys | map(.verify_keys) | add' Defaults to `{}`.
+#
+# Example:
+# old_signing_keys:
+#  ed25519:id:
+#  key: base64string
+#  expired_ts: 123456789123
+#
+# --- Signing Keys / key_refresh_interval ---
+# *(duration)* How long key response published by this server is valid for. Used to set the
+# `valid_until_ts` in `/key/v2` APIs. Determines how quickly servers will query to check which
+# keys are still valid. Defaults to `"1d"`.
+#
+# Example:
+# key_refresh_interval: 2d
+#
+# --- Signing Keys / trusted_key_servers ---
+# *(array)* The trusted servers to download signing keys from. When we need to fetch a signing
+# key, each server is tried in parallel. Normally, the connection to the key server is validated
+# via TLS certificates. Additional security can be provided by configuring a `verify key`, which
+# will make synapse check that the response is signed by that key. This setting supersedes an
+# older setting named `perspectives`. The old format is still supported for
+# backwards-compatibility, but it is deprecated. `trusted_key_servers` defaults to matrix.org, but
+# using it will generate a warning on start-up. To suppress this warning, set
+# `suppress_key_server_warning` to true. If the use of a trusted key server has to be deactivated,
+# e.g. in a private federation or for privacy reasons, this can be realised by setting an empty
+# array (`trusted_key_servers: []`). Then Synapse will request the keys directly from the server
+# that owns the keys. If Synapse does not get keys directly from the server, the events of this
+# server will be rejected. Default configuration: trusted_key_servers: - server_name: matrix.org
+#
+# Example:
+# trusted_key_servers:
+# - server_name: my_trusted_server.example.com
+#  verify_keys:
+#  ed25519:auto: abcdefghijklmnopqrstuvwxyzabcdefghijklmopqr
+# - server_name: my_other_trusted_server.example.com
+# trusted_key_servers:
+# - server_name: matrix.org
+#
+# --- Signing Keys / suppress_key_server_warning ---
+# *(boolean)* Set the following to true to disable the warning that is emitted when the
+# `trusted_key_servers` include "matrix.org". See above. Defaults to `false`.
+#
+# Example:
+# suppress_key_server_warning: true
+#
+# --- Signing Keys / key_server_signing_keys_path ---
+# *(string|null)* The signing keys to use when acting as a trusted key server. If not specified
+# defaults to the server signing key. Can contain multiple keys, one per line. Defaults to `null`.
+#
+# Example:
+# key_server_signing_keys_path: key_server_signing_keys.key
+#
+# ======================================================================
+# Single sign-on integration
+# ======================================================================
+#
+# --- Single sign-on integration / saml2_config ---
+# *(object)* Enable SAML2 for registration and login. Uses pysaml2. To learn more about pysaml and
+# to find a full list options for configuring pysaml, read the docs
+# [here](https://pysaml2.readthedocs.io/en/latest/). At least one of `sp_config` or `config_path`
+# must be set in this section to enable SAML login. You can either put your entire pysaml config
+# inline using the `sp_config` option, or you can specify a path to a psyaml config file with the
+# sub-option `config_path`. Once SAML support is enabled, a metadata file will be exposed at
+# `https://: /_synapse/client/saml2/metadata.xml`, which you may be able to use to configure your
+# SAML IdP with. Alternatively, you can manually configure the IdP to use an ACS location of
+# `https://: /_synapse/client/saml2/authn_response`. This setting has the following sub-options: *
+# `metadata`: Point this to the IdP's metadata. You must provide either a local file via the
+# `local` attribute or (preferably) a URL via the `remote` attribute. * `accepted_time_diff: 3`:
+# Allowed clock difference in seconds between the homeserver and IdP. Defaults to 0. * `service`:
+# By default, the user has to go to our login page first. If you'd like to allow IdP-initiated
+# login, set `allow_unsolicited` to true under `sp` in the `service` section. Defaults to `null`.
+# This setting has the following sub-options: * `module` (string): The custom module's class. *
+# `config` (object): Custom configuration values for the module. Use the values provided in the
+# example if you are using the built-in user_mapping_provider, or provide your own config values
+# for a custom class if you are using one. This section will be passed as a Python dictionary to
+# the module's `parse_config` method. The built-in provider takes the following two options: *
+# `mxid_source_attribute`: The SAML attribute (after mapping via the attribute maps) to use to
+# derive the Matrix ID from. It is "uid" by default. Note: This used to be configured by the
+# `saml2_config.mxid_source_attribute option`. If that is still defined, its value will be used
+# instead. * `mxid_mapping`: The mapping system to use for mapping the saml attribute onto a
+# matrix ID. Options include: `hexencode` (which maps unpermitted characters to `=xx`) and
+# `dotreplace` (which replaces unpermitted characters with `.`). The default is `hexencode`. Note:
+# This used to be configured by the `saml2_config.mxid_mapping option`. If that is still defined,
+# its value will be used instead. Options for each entry include: * `attribute` (string): SAML
+# attribute for which to allow logins. * `value` (string): Value the SAML attribute must match. *
+# `one_of` (array): List of values the SAML attribute must all match.
+#
+# Example:
+# saml2_config:
+#  sp_config:
+#  metadata:
+#  local:
+#  - saml2/idp.xml
+#  remote:
+#  - url: https://our_idp/metadata.xml
+#  accepted_time_diff: 3
+#  service:
+#  sp:
+#  allow_unsolicited: true
+#  description:
+#  - My awesome SP
+#  - en
+#  name:
+#  - Test SP
+#  - en
+#  ui_info:
+#  display_name:
+#  - lang: en
+#  text: Display Name is the descriptive name of your service.
+#  description:
+#  - lang: en
+#  text: Description should be a short paragraph explaining the purpose of the
+#  service.
+#  information_url:
+#  - lang: en
+#  text: https://example.com/terms-of-service
+#  privacy_statement_url:
+#  - lang: en
+#  text: https://example.com/privacy-policy
+#  keywords:
+#  - lang: en
+#  text:
+#  - Matrix
+#  - Element
+#  logo:
+#  - lang: en
+#  text: https://example.com/logo.svg
+#  width: '200'
+#  height: '80'
+#  organization:
+#  name: Example com
+#  display_name:
+#  - - Example co
+#  - en
+#  url: http://example.com
+#  contact_person:
+#  - given_name: Bob
+#  sur_name: the Sysadmin
+#  email_address:
+#  - admin@example.com
+#  contact_type: technical
+#  saml_session_lifetime: 5m
+#  user_mapping_provider:
+#  config:
+#  mxid_source_attribute: displayName
+#  mxid_mapping: dotreplace
+#  grandfathered_mxid_source_attribute: upn
+#  attribute_requirements:
+#  - attribute: userGroup
+#  value: staff
+#  - attribute: department
+#  one_of:
+#  - sales
+#  - admins
+#  idp_entityid: https://our_idp/entityid
+#
+# --- Single sign-on integration / oidc_providers ---
+# *(array)* List of OpenID Connect (OIDC) / OAuth 2.0 identity providers, for registration and
+# login. See [here](../../openid.md) for information on how to configure these options. For
+# backwards compatibility, it is also possible to configure a single OIDC provider via an
+# `oidc_config` setting. This is now deprecated and admins are advised to migrate to the
+# `oidc_providers` format. (When doing that migration, use `oidc` for the `idp_id` to ensure that
+# existing users continue to be recognised.) It is possible to configure Synapse to only allow
+# logins if certain attributes match particular values in the OIDC userinfo. The requirements can
+# be listed under `attribute_requirements` as shown here: attribute_requirements: - attribute:
+# family_name one_of: ["Stephensson", "Smith"] - attribute: groups value: "admin" # If `value` or
+# `one_of` are not specified, the attribute only needs # to exist, regardless of value. -
+# attribute: picture `attribute` is a required field, while `value` and `one_of` are optional. All
+# of the listed attributes must match for the login to be permitted. Additional attributes can be
+# added to userinfo by expanding the `scopes` section of the OIDC config to retrieve additional
+# information from the OIDC provider. If the OIDC claim is a list, then the attribute must match
+# any value in the list. Otherwise, it must exactly match the value of the claim. Using the
+# example above, the `family_name` claim MUST be either "Stephensson" or "Smith", but the `groups`
+# claim MUST contain "admin". Defaults to `[]`. Options for each entry include: *Added in Synapse
+# 1.91.0.* This setting has the following sub-options: * `key` (string|null): A pem-encoded
+# signing key. Must be a suitable key for the algorithm specified. Required unless `key_file` is
+# given. * `key_file` (string|null): Path to the file containing a pem-encoded signing key.
+# Required unless `key` is given. * `jwt_header` (object): Dictionary giving properties to include
+# in the JWT header. Must include the key `alg`. This setting has the following sub-options: *
+# `alg` (string): Algorithm used to sign the JWT, such as ES256, using the JWA identifiers in
+# RFC7518. * `jwt_payload` (object): Optional dictionary giving properties to include in the JWT
+# payload. Normally this should include an `iss` key. This is *not* required if `discovery` is
+# disabled. We default to supporting `RS256` in the downstream usage if no algorithms are
+# configured here or in the discovery document. According to the spec, the algorithm `"RS256"`
+# MUST be included. The absolute rigid approach would be to reject this provider as non-compliant
+# if it's not included but we simply allow whatever and see what happens (you're the one that
+# configured the value and cooperating with the identity provider). The `alg` value `"none"` MAY
+# be supported but can only be used if the Authorization Endpoint does not include `id_token` in
+# the `response_type` (ex. `/authorize?response_type=code` where `none` can apply,
+# `/authorize?response_type=code%20id_token` where `none` can't apply) (such as when using the
+# Authorization Code Flow). When rendering, the Jinja2 templates are given a `user` variable,
+# which is set to the claims returned by the UserInfo Endpoint and/or in the ID Token. This
+# setting has the following sub-options: * `module` (string): The class name of a custom mapping
+# module. Default is `synapse.handlers.oidc.JinjaOidcMappingProvider`. See [OpenID Mapping
+# Providers](../../sso_mapping_providers.md#openid-mapping-providers) for information on
+# implementing a custom mapping provider. * `config` (object): Configuration for the mapping
+# provider module. This section will be passed as a Python dictionary to the user mapping provider
+# module's `parse_config` method. For the default provider, the following settings are available:
+# * `subject_template`: Jinja2 template for a unique identifier for the user. Defaults to `{{
+# user.sub }}`, which OpenID Connect compliant providers should provide. This replaces and
+# overrides `subject_claim`. * `subject_claim`: name of the claim containing a unique identifier
+# for the user. Defaults to `sub`, which OpenID Connect compliant providers should provide.
+# *Deprecated in Synapse v1.75.0.* * `picture_template`: Jinja2 template for an url for the user's
+# profile picture. Defaults to `{{ user.picture }}`, which OpenID Connect compliant providers
+# should provide and has to refer to a direct image file such as PNG, JPEG, or GIF image file.
+# This replaces and overrides `picture_claim`. Currently only supported in monolithic
+# (single-process) server configurations where the media repository runs within the Synapse
+# process. * `picture_claim`: name of the claim containing an url for the user's profile picture.
+# Defaults to "picture", which OpenID Connect compliant providers should provide and has to refer
+# to a direct image file such as PNG, JPEG, or GIF image file. Currently only supported in
+# monolithic (single-process) server configurations where the media repository runs within the
+# Synapse process. *Deprecated in Synapse v1.75.0.* * `localpart_template`: Jinja2 template for
+# the localpart of the MXID. If this is not set, the user will be prompted to choose their own
+# username (see the documentation for the `sso_auth_account_details.html` template). This template
+# can use the `localpart_from_email` filter. * `confirm_localpart`: Whether to prompt the user to
+# validate (or change) the generated localpart (see the documentation for the
+# "sso_auth_account_details.html" template), instead of registering the account right away. *
+# `display_name_template`: Jinja2 template for the display name to set on first login. If unset,
+# no displayname will be set. * `email_template`: Jinja2 template for the email address of the
+# user. If unset, no email address will be added to the account. * `extra_attributes`: a map of
+# Jinja2 templates for extra attributes to send back to the client during login. Note that these
+# are non-standard and clients will ignore them without modifications. You might want to disable
+# this if the `subject_claim` returned by the mapping provider is not `sub`.
+#
+# Example:
+# oidc_providers:
+# - idp_id: my_idp
+#  idp_name: My OpenID provider
+#  idp_icon: mxc://example.com/mediaid
+#  discover: false
+#  issuer: https://accounts.example.com/
+#  client_id: provided-by-your-issuer
+#  client_secret: provided-by-your-issuer
+#  client_auth_method: client_secret_post
+#  scopes:
+#  - openid
+#  - profile
+#  authorization_endpoint: https://accounts.example.com/oauth2/auth
+#  token_endpoint: https://accounts.example.com/oauth2/token
+#  userinfo_endpoint: https://accounts.example.com/userinfo
+#  jwks_uri: https://accounts.example.com/.well-known/jwks.json
+#  additional_authorization_parameters:
+#  acr_values: 2fa
+#  passthrough_authorization_parameters:
+#  - login_hint
+#  skip_verification: true
+#  enable_registration: true
+#  user_mapping_provider:
+#  config:
+#  subject_claim: id
+#  localpart_template: '{{ user.login }}'
+#  display_name_template: '{{ user.name }}'
+#  email_template: '{{ user.email }}'
+#  attribute_requirements:
+#  - attribute: userGroup
+#  value: synapseUsers
+#
+# --- Single sign-on integration / cas_config ---
+# *(object)* Enable Central Authentication Service (CAS) for registration and login. This setting
+# has the following sub-options: *Added in Synapse 1.93.0.* Defaults to `"u"`.
+#
+# Example:
+# cas_config:
+#  enabled: true
+#  server_url: https://cas-server.com
+#  protocol_version: 3
+#  displayname_attribute: name
+#  required_attributes:
+#  userGroup: staff
+#  department: None
+#  enable_registration: true
+#  allow_numeric_ids: true
+#  numeric_ids_prefix: numericuser
+#
+# --- Single sign-on integration / sso ---
+# *(object)* Additional settings to use with single-sign on systems such as OpenID Connect, SAML2
+# and CAS. Server admins can configure custom templates for pages related to SSO. See
+# [here](../../templates.md) for more information. This setting has the following sub-options:
+# WARNING: An entry such as "https://my.client" is insecure, because it will also match
+# "https://my.client.evil.site", exposing your users to phishing attacks from evil.site. To avoid
+# this, include a slash after the hostname: "https://my.client/". The login fallback page (used by
+# clients that don't natively support the required login flows) is whitelisted in addition to any
+# URLs in this list. By default, this list contains only the login fallback page. Defaults to
+# `null`. * displayname * picture - only if Synapse media repository is running in the main
+# process (i.e. not workerized) and media is stored locally Defaults to `false`.
+#
+# Example:
+# sso:
+#  client_whitelist:
+#  - https://riot.im/develop
+#  - https://my.custom.client/
+#  update_profile_information: true
+#
+# --- Single sign-on integration / jwt_config ---
+# *(object)* JSON web token integration. The following settings can be used to make Synapse JSON
+# web tokens for authentication, instead of its internal password database. Each JSON Web Token
+# needs to contain a "sub" (subject) claim, which is used as the localpart of the mxid.
+# Additionally, the expiration time ("exp"), not before time ("nbf"), and issued at ("iat") claims
+# are validated if present. Note that this is a non-standard login type and client support is
+# expected to be non-existent. See [here](../../jwt.md) for more. This setting has the following
+# sub-options:
+#
+# Example:
+# jwt_config:
+#  enabled: true
+#  secret: provided-by-your-issuer
+#  algorithm: provided-by-your-issuer
+#  subject_claim: name_of_claim
+#  display_name_claim: name_of_claim
+#  issuer: provided-by-your-issuer
+#  audiences:
+#  - provided-by-your-issuer
+#
+# --- Single sign-on integration / password_config ---
+# *(object)* Use this setting to enable password-based logins. This setting has the following
+# sub-options: This setting has the following sub-options: * `enabled` (boolean): Set to true to
+# enable. Defaults to `false`. * `minimum_length` (integer): Minimum accepted length for a
+# password. Defaults to `0`. * `require_digit` (boolean): Whether a password must contain at least
+# one digit. Defaults to `false`. * `require_symbol` (boolean): Whether a password must contain at
+# least one symbol. A symbol is any character that's not a number or a letter. Defaults to
+# `false`. * `require_lowercase` (boolean): Whether a password must contain at least one lowercase
+# letter. Defaults to `false`. * `require_uppercase` (boolean): Whether a password must contain at
+# least one uppercase letter. Defaults to `false`.
+#
+# Example:
+# password_config:
+#  enabled: false
+#  localdb_enabled: false
+#  pepper: EVEN_MORE_SECRET
+#  policy:
+#  enabled: true
+#  minimum_length: 15
+#  require_digit: true
+#  require_symbol: true
+#  require_lowercase: true
+#  require_uppercase: true
+#
+# ======================================================================
+# Push
+# ======================================================================
+#
+# --- Push / push ---
+# *(object)* This setting defines options for push notifications. This setting has the following
+# sub-options: _Added in Synapse 1.84.0._ Defaults to `"0s"`.
+#
+# Example:
+# push:
+#  enabled: true
+#  include_content: false
+#  group_unread_count_by_room: false
+#  jitter_delay: 10s
+#
+# --- Push / push_rules ---
+# *(object)* Options for push rules This setting has the following sub-options: This setting has
+# the following sub-options: * `rule_count` (integer): This is the total number of push rules that
+# each user can have. Power users may expect to have one push rule per room. Defaults to `10000`.
+# * `rule_id_length` (integer): This is the maximum length of a push rule ID, in bytes. Push rule
+# IDs need to be allowed to be at least as long as a room ID (which are [limited to 255 bytes per
+# specification](https://spec.matrix.org/v1.19/appendices/#room-ids)) It's recommended to leave
+# this option as it is. We expect to remove this option if/when the specification standardises on
+# a limit. Defaults to `300`. * `rule_size` (integer): This is the maximum size of a push rule's
+# body, in bytes. The exact mechanism for calculating this size is currently an implementation
+# detail, subject to change. This limit should be treated as a coarse sanity limit rather than
+# something to fine-tune. It's recommended to leave this option as it is. We expect to remove this
+# option if/when the specification standardises on a limit and a mechanism for calculating it.
+# Defaults to `1024`.
+#
+# ======================================================================
+# Rooms
+# ======================================================================
+#
+# --- Rooms / encryption_enabled_by_default_for_room_type ---
+# *(string)* Controls whether locally-created rooms should be end-to-end encrypted by default.
+# Possible options are "all", "invite", and "off". They are defined as: Note that this option will
+# only affect rooms created after it is set. It will also not affect rooms created by other
+# servers. A client may supply its own `m.room.encryption` event in the `initial_state` of its
+# `/createRoom` request. If that event is valid (it specifies an `algorithm` as a string), it
+# takes precedence and this option will not overwrite it, allowing the client to, for example,
+# choose a different encryption algorithm. An empty or otherwise invalid `m.room.encryption` event
+# does not disable forced encryption: the default will still be applied on top of it. Defaults to
+# `"off"`.
+#
+# Example:
+# encryption_enabled_by_default_for_room_type: invite
+#
+# --- Rooms / user_directory ---
+# *(object)* This setting defines options related to the user directory. This setting has the
+# following sub-options: *Warning: While the homeserver may determine which subset of users are
+# searched, the Matrix specification requires homeservers to include (at minimum) users visible in
+# public rooms and users sharing a room with the requester. Using `false` improves performance but
+# violates this requirement.* Defaults to `true`. NB. If you set this to true, and the last time
+# the user_directory search indexes were (re)built was before Synapse 1.44, you'll have to rebuild
+# the indexes in order to search through all known users. These indexes are built the first time
+# Synapse starts; admins can manually trigger a rebuild via the API following the instructions
+# [for running background updates](../administration/admin_api/background_updates.md#run), set to
+# true to return search results containing all known users, even if that user does not share a
+# room with the requester. Defaults to `false`.
+#
+# Example:
+# user_directory:
+#  enabled: false
+#  search_all_users: true
+#  prefer_local_users: true
+#  exclude_remote_users: false
+#  show_locked_users: true
+#
+# --- Rooms / user_consent ---
+# *(object)* For detailed instructions on user consent configuration, see
+# [here](../../consent_tracking.md). Parts of this section are required if enabling the `consent`
+# resource under [`listeners`](#listeners), in particular `template_dir` and `version`. This
+# setting has the following sub-options: This setting has the following sub-options: * `msgtype`
+# (string): Message type of the notice event. * `body` (string): Message template for the server
+# notice event body.
+#
+# Example:
+# user_consent:
+#  template_dir: res/templates/privacy
+#  version: 1.0
+#  server_notice_content:
+#  msgtype: m.text
+#  body: To continue using this homeserver you must review and agree to the terms
+#  and conditions at %(consent_uri)s
+#  send_server_notice_to_guests: true
+#  block_events_error: To continue using this homeserver you must review and agree
+#  to the terms and conditions at %(consent_uri)s
+#  require_at_registration: false
+#  policy_name: Privacy Policy
+#
+# --- Rooms / stats ---
+# *(object)* Settings for local room and user statistics collection. See
+# [here](../../room_and_user_statistics.md) for more. This setting has the following sub-options:
+#
+# Example:
+# stats:
+#  enabled: false
+#
+# --- Rooms / server_notices ---
+# *(object)* Use this setting to enable a room which can be used to send notices from the server
+# to users. It is a special room which users cannot leave; notices in the room come from a special
+# "notices" user id. If you use this setting, you *must* define the `system_mxid_localpart`
+# sub-setting, which defines the id of the user which will be used to send the notices. Note that
+# the name, topic and avatar of existing server notice rooms will only be updated when a new
+# notice event is sent. This setting has the following sub-options: _Added in Synapse 1.99.0._
+# Defaults to `null`. _Added in Synapse 1.99.0._ Defaults to `null`. _Added in Synapse 1.98.0._
+# Defaults to `false`.
+#
+# Example:
+# server_notices:
+#  system_mxid_localpart: notices
+#  system_mxid_display_name: Server Notices
+#  system_mxid_avatar_url: mxc://example.com/oumMVlgDnLYFaPVkExemNVVZ
+#  room_name: Server Notices
+#  room_avatar_url: mxc://example.com/oumMVlgDnLYFaPVkExemNVVZ
+#  room_topic: Room used by your server admin to notice you of important information
+#  auto_join: true
+#
+# --- Rooms / enable_room_list_search ---
+# *(boolean)* Set to false to disable searching the public room list. When disabled blocks
+# searching local and remote room lists for local and remote users by always returning an empty
+# list for all queries. Defaults to `true`.
+#
+# Example:
+# enable_room_list_search: false
+#
+# --- Rooms / alias_creation_rules ---
+# *(array|null)* The `alias_creation_rules` option allows server admins to prevent unwanted alias
+# creation on this server. This setting is an optional list of 0 or more rules. By default, no
+# list is provided, meaning that all alias creations are permitted. Otherwise, requests to create
+# aliases are matched against each rule in order. The first rule that matches decides if the
+# request is allowed or denied. If no rule matches, the request is denied. In particular, this
+# means that configuring an empty list of rules will deny every alias creation request. Each of
+# the glob patterns is optional, defaulting to `*` ("match anything"). Note that the patterns
+# match against fully qualified IDs, e.g. against `@alice:example.com`, `#room:example.com` and
+# `!abcdefghijk:example.com` instead of `alice`, `room` and `abcedgghijk`. Each rule is a YAML
+# object containing four fields, each of which is an optional string Defaults to `null`. Options
+# for each entry include:
+#
+# Example:
+# alias_creation_rules: null
+# alias_creation_rules:
+# - action: allow
+# alias_creation_rules: []
+# alias_creation_rules:
+# - action: deny
+# alias_creation_rules:
+# - user_id: '@bad_user:example.com'
+#  action: deny
+# - action: allow
+# alias_creation_rules:
+# - room_id: '!forbiddenRoom:example.com'
+#  action: deny
+# - action: allow
+#
+# --- Rooms / room_list_publication_rules ---
+# *(array|null)* The `room_list_publication_rules` option allows server admins to prevent unwanted
+# entries from being published in the public room list. The format of this option is the same as
+# that for [`alias_creation_rules`](#alias_creation_rules): an optional list of 0 or more rules.
+# By default, no list is provided, meaning that no one may publish to the room list (except server
+# admins). Otherwise, requests to publish a room are matched against each rule in order. The first
+# rule that matches decides if the request is allowed or denied. If no rule matches, the request
+# is denied. In particular, this means that configuring an empty list of rules will deny every
+# alias creation request. Requests to create a public (public as in published to the room
+# directory) room which violates the configured rules will result in the room being created but
+# not published to the room directory. Each of the glob patterns is optional, defaulting to `*`
+# ("match anything"). Note that the patterns match against fully qualified IDs, e.g. against
+# `@alice:example.com`, `#room:example.com` and `!abcdefghijk:example.com` instead of `alice`,
+# `room` and `abcedgghijk`. Each rule is a YAML object containing four fields, each of which is an
+# optional string. _Changed in Synapse 1.126.0: The default was changed to deny publishing to the
+# room list by default_ Defaults to `null`. Options for each entry include: - If the room has no
+# aliases, the alias match fails unless `alias` is unspecified or `*`. - If the room has exactly
+# one alias, the alias match succeeds if the `alias` pattern matches that alias. - If the room has
+# two or more aliases, the alias match succeeds if the pattern matches at least one of the
+# aliases.
+#
+# Example:
+# room_list_publication_rules: null
+# room_list_publication_rules:
+# - action: deny
+# room_list_publication_rules: []
+# room_list_publication_rules:
+# - action: allow
+# room_list_publication_rules:
+# - user_id: '@bad_user:example.com'
+#  action: deny
+# - action: allow
+# room_list_publication_rules:
+# - room_id: '!forbiddenRoom:example.com'
+#  action: deny
+# - action: allow
+# room_list_publication_rules:
+# - alias: '#*potato*:example.com'
+#  action: deny
+# - action: allow
+#
+# --- Rooms / default_power_level_content_override ---
+# *(object)* The `default_power_level_content_override` option controls the default power levels
+# for rooms. Useful if you know that your users need special permissions in rooms that they create
+# (e.g. to send particular types of state events without needing an elevated power level). This
+# takes the same shape as the `power_level_content_override` parameter in the /createRoom API, but
+# is applied before that parameter. Note that each key provided inside a preset (for example
+# `events` in the example below) will overwrite all existing defaults inside that key. So in
+# Example #1, newly-created private_chat rooms will have no rules for any event types except
+# `com.example.foo`. The default power levels for each preset are: "m.room.name": 50
+# "m.room.power_levels": 100 "m.room.history_visibility": 100 "m.room.canonical_alias": 50
+# "m.room.avatar": 50 "m.room.tombstone": 100 (150 if MSC4289 is used) "m.room.server_acl": 100
+# "m.room.encryption": 100 In Example #2 the default power-levels for a preset are maintained, but
+# the power level for a new key is set. Defaults to `{}`.
+#
+# Example:
+# default_power_level_content_override:
+#  private_chat:
+#  events:
+#  com.example.foo: 0
+#  trusted_private_chat: null
+#  public_chat: null
+# default_power_level_content_override:
+#  private_chat:
+#  events:
+#  com.example.foo: 0
+#  m.room.name: 50
+#  m.room.power_levels: 100
+#  m.room.history_visibility: 100
+#  m.room.canonical_alias: 50
+#  m.room.avatar: 50
+#  m.room.tombstone: 100
+#  m.room.server_acl: 100
+#  m.room.encryption: 100
+#  trusted_private_chat: null
+#  public_chat: null
+#
+# --- Rooms / forget_rooms_on_leave ---
+# *(boolean)* Set to true to automatically forget rooms for users when they leave them, either
+# normally or via a kick or ban. Defaults to `false`.
+#
+# Example:
+# forget_rooms_on_leave: true
+#
+# --- Rooms / exclude_rooms_from_sync ---
+# *(array)* A list of rooms to exclude from sync responses. This is useful for server
+# administrators wishing to group users into a room without these users being able to see it from
+# their client. Defaults to `[]`.
+#
+# Example:
+# exclude_rooms_from_sync:
+# - '!foo:example.com'
+#
+# --- Rooms / exclude_rooms_from_presence ---
+# *(array)* A list of rooms to exclude from presence updates. Presence will not be routed between
+# two users solely because they share one of these rooms. Users who also share a non-excluded room
+# continue to exchange presence as normal. Defaults to `[]`.
+#
+# Example:
+# exclude_rooms_from_presence:
+# - '!foo:example.com'
+#
+# ======================================================================
+# Opentracing
+# ======================================================================
+#
+# --- Opentracing / opentracing ---
+# *(object)* These settings enable and configure opentracing, which implements distributed
+# tracing. This allows you to observe the causal chains of events across servers including
+# requests, key lookups etc., across any server running synapse or any other services which
+# support opentracing (specifically those implemented with Jaeger). This setting has the following
+# sub-options:
+#
+# Example:
+# opentracing:
+#  enabled: true
+#  homeserver_whitelist:
+#  - .*
+#  force_tracing_for_users:
+#  - '@user1:server_name'
+#  - '@user2:server_name'
+#  jaeger_config:
+#  sampler:
+#  type: const
+#  param: 1
+#  logging: false
+#
+# ======================================================================
+# Coordinating workers
+# ======================================================================
+#
+# --- Coordinating workers / worker_replication_secret ---
+# *(string|null)* A shared secret used by the replication APIs on the main process to authenticate
+# HTTP requests from workers. If unset or null, traffic between the workers and the main process
+# is not authenticated. Replacing an existing `worker_replication_secret` with a new one will
+# break communication with all workers that have not yet updated their secret. Defaults to `null`.
+#
+# Example:
+# worker_replication_secret: secret_secret
+#
+# --- Coordinating workers / worker_replication_secret_path ---
+# *(string|null)* An alternative to [`worker_replication_secret`](#worker_replication_secret):
+# allows the secret to be specified in an external file. The file should be a plain text file,
+# containing only the secret. Synapse reads the secret from the given file once at startup. _Added
+# in Synapse 1.126.0._ Defaults to `null`.
+#
+# Example:
+# worker_replication_secret_path: /path/to/secrets/file
+#
+# --- Coordinating workers / start_pushers ---
+# *(boolean)* Unnecessary to set if using [`pusher_instances`](#pusher_instances) with
+# [`generic_workers`](../../workers.md#synapseappgeneric_worker). Controls sending of push
+# notifications on the main process. Set to `false` if using a [pusher
+# worker](../../workers.md#synapseapppusher). Defaults to `true`.
+#
+# Example:
+# start_pushers: false
+#
+# --- Coordinating workers / pusher_instances ---
+# *(array)* It is possible to scale the processes that handle sending push notifications to
+# [sygnal](https://github.com/matrix-org/sygnal) and email by running a
+# [`generic_worker`](../../workers.md#synapseappgeneric_worker) and adding it's
+# [`worker_name`](#worker_name) to a `pusher_instances` map. Doing so will remove handling of this
+# function from the main process. Multiple workers can be added to this map, in which case the
+# work is balanced across them. Ensure the main process and all pusher workers are restarted after
+# changing this option. Defaults to `[]`.
+#
+# Example:
+# pusher_instances:
+# - pusher_worker1
+# pusher_instances:
+# - pusher_worker1
+# - pusher_worker2
+#
+# --- Coordinating workers / send_federation ---
+# *(boolean)* Unnecessary to set if using
+# [`federation_sender_instances`](#federation_sender_instances) with
+# [`generic_workers`](../../workers.md#synapseappgeneric_worker). Controls sending of outbound
+# federation transactions on the main process. Set to `false` if using a [federation sender
+# worker](../../workers.md#synapseappfederation_sender). Defaults to `true`.
+#
+# Example:
+# send_federation: false
+#
+# --- Coordinating workers / federation_sender_instances ---
+# *(array)* It is possible to scale the processes that handle sending outbound federation requests
+# by running a [`generic_worker`](../../workers.md#synapseappgeneric_worker) and adding it's
+# [`worker_name`](#worker_name) to a `federation_sender_instances` map. Doing so will remove
+# handling of this function from the main process. Multiple workers can be added to this map, in
+# which case the work is balanced across them. The way that the load balancing works is any
+# outbound federation request will be assigned to a federation sender worker based on the hash of
+# the destination server name. This means that all requests being sent to the same destination
+# will be processed by the same worker instance. Multiple `federation_sender_instances` are useful
+# if there is a federation with multiple servers. This configuration setting must be shared
+# between all workers handling federation sending, and if changed all federation sender workers
+# must be stopped at the same time and then started, to ensure that all instances are running with
+# the same config (otherwise events may be dropped). Defaults to `[]`.
+#
+# Example:
+# federation_sender_instances:
+# - federation_sender1
+# federation_sender_instances:
+# - federation_sender1
+# - federation_sender2
+#
+# --- Coordinating workers / instance_map ---
+# *(object)* When using workers this should be a map from [`worker_name`](#worker_name) to the
+# HTTP replication listener of the worker, if configured, and to the main process. Each worker
+# declared under [`stream_writers`](../../workers.md#stream-writers) and
+# [`outbound_federation_restricted_to`](#outbound_federation_restricted_to) needs a HTTP
+# replication listener, and that listener should be included in the `instance_map`. The main
+# process also needs an entry on the `instance_map`, and it should be listed under `main` **if
+# even one other worker exists**. Ensure the port matches with what is declared inside the
+# `listener` block for a `replication` listener. Defaults to `{}`.
+#
+# Example:
+# instance_map:
+#  main:
+#  host: localhost
+#  port: 8030
+#  worker1:
+#  host: localhost
+#  port: 8034
+#  other:
+#  host: localhost
+#  port: 8035
+#  tls: true
+# instance_map:
+#  main:
+#  path: /run/synapse/main_replication.sock
+#  worker1:
+#  path: /run/synapse/worker1_replication.sock
+#
+# --- Coordinating workers / stream_writers ---
+# *(object)* Experimental: When using workers you can define which workers should handle writing
+# to streams such as event persistence and typing notifications. Any worker specified here must
+# also be in the [`instance_map`](#instance_map). See the list of available streams in the [worker
+# documentation](../../workers.md#stream-writers). Defaults to `{}`. This setting has the
+# following sub-options:
+#
+# Example:
+# stream_writers:
+#  events: worker1
+#  typing: worker1
+#
+# --- Coordinating workers / outbound_federation_restricted_to ---
+# *(array)* You can restrict outbound federation traffic to only go through a specific subset of
+# workers including the [Secure Border Gateway
+# (SBG)](https://element.io/en/server-suite/secure-border-gateways). Any worker specified here
+# (including the SBG) must also be in the [`instance_map`](#instance_map).
+# [`worker_replication_secret`](#worker_replication_secret) must also be configured to authorize
+# inter-worker communication. Also see the [worker
+# documentation](../../workers.md#restrict-outbound-federation-traffic-to-a-specific-set-of-workers)
+# for more info. _Added in Synapse 1.89.0._ Defaults to `[]`.
+#
+# Example:
+# outbound_federation_restricted_to:
+# - federation_sender1
+# - federation_sender2
+#
+# --- Coordinating workers / run_background_tasks_on ---
+# *(string|null)* The [worker](../../workers.md#background-tasks) that is used to run background
+# tasks (e.g. cleaning up expired data). If not provided this defaults to the main process.
+# Defaults to `null`.
+#
+# Example:
+# run_background_tasks_on: worker1
+#
+# --- Coordinating workers / task_scheduler ---
+# *(object)* Configuration for the task scheduler. This setting has the following sub-options:
+#
+# Example:
+# task_scheduler:
+#  max_concurrent_tasks: 5
+#
+# --- Coordinating workers / update_user_directory_from_worker ---
+# *(string|null)* The [worker](../../workers.md#updating-the-user-directory) that is used to
+# update the user directory. If not provided this defaults to the main process. _Added in Synapse
+# 1.59.0._ Defaults to `null`.
+#
+# Example:
+# update_user_directory_from_worker: worker1
+#
+# --- Coordinating workers / notify_appservices_from_worker ---
+# *(string|null)* The [worker](../../workers.md#notifying-application-services) that is used to
+# send output traffic to Application Services. If not provided this defaults to the main process.
+# _Added in Synapse 1.59.0._ Defaults to `null`.
+#
+# Example:
+# notify_appservices_from_worker: worker1
+#
+# --- Coordinating workers / media_instance_running_background_jobs ---
+# *(string|null)* The [worker](../../workers.md#synapseappmedia_repository) that is used to run
+# background tasks for media repository. If running multiple media repositories you must configure
+# a single instance to run the background tasks. If not provided this defaults to the main process
+# or your single `media_repository` worker. _Added in Synapse 1.16.0._ Defaults to `null`.
+#
+# Example:
+# media_instance_running_background_jobs: worker1
+#
+# --- Coordinating workers / redis ---
+# *(object)* Configuration for Redis when using workers. This *must* be enabled when using
+# workers. _Added in Synapse 1.78.0._ _Changed in Synapse 1.84.0: Added use\_tls,
+# certificate\_file, private\_key\_file, ca\_file and ca\_path attributes_ _Changed in Synapse
+# 1.85.0: Added path option to use a local Unix socket_ _Changed in Synapse 1.116.0: Added
+# password\_path_ _Changed in Synapse 1.162.0: Added username_ This setting has the following
+# sub-options:
+#
+# Example:
+# redis:
+#  enabled: true
+#  host: localhost
+#  port: 6379
+#  username: 
+#  password_path: <path_to_the_password_file>
+#  dbid: 
+#
+# ======================================================================
+# Individual worker configuration
+# ======================================================================
+#
+# --- Individual worker configuration / worker_app ---
+# *(string)* The type of worker. The currently available worker applications are listed in [worker
+# documentation](../../workers.md#available-worker-applications). The most common worker is the
+# [`synapse.app.generic_worker`](../../workers.md#synapseappgeneric_worker). There is no default
+# for this option.
+#
+# Example:
+# worker_app: synapse.app.generic_worker
+#
+# --- Individual worker configuration / worker_name ---
+# *(string)* A unique name for the worker. The worker needs a name to be addressed in further
+# parameters and identification in log files. We strongly recommend giving each worker a unique
+# `worker_name`. There is no default for this option.
+#
+# Example:
+# worker_name: generic_worker1
+#
+# --- Individual worker configuration / worker_listeners ---
+# *(array)* A worker can handle HTTP requests. To do so, a `worker_listeners` option must be
+# declared, in the same way as the [`listeners` option](#listeners) in the shared config. Workers
+# declared in [`stream_writers`](#stream_writers) and [`instance_map`](#instance_map) will need to
+# include a `replication` listener here, in order to accept internal HTTP requests from other
+# workers. Example #2 is using UNIX sockets with a `replication` listener. Defaults to `[]`.
+#
+# Example:
+# worker_listeners:
+# - type: http
+#  port: 8083
+#  resources:
+#  - names:
+#  - client
+#  - federation
+# worker_listeners:
+# - type: http
+#  path: /run/synapse/worker_replication.sock
+#  resources:
+#  - names:
+#  - replication
+# - type: http
+#  path: /run/synapse/worker_public.sock
+#  resources:
+#  - names:
+#  - client
+#  - federation
+#
+# --- Individual worker configuration / worker_manhole ---
+# *(integer|null)* A worker may have a listener for [`manhole`](../../manhole.md). It allows
+# server administrators to access a Python shell on the worker. The example below is a short form
+# for worker_listeners: - port: 9000 bind_addresses: ['127.0.0.1'] type: manhole It needs also an
+# additional [`manhole_settings`](#manhole_settings) configuration. Defaults to `null`.
+#
+# Example:
+# worker_manhole: 9000
+#
+# --- Individual worker configuration / worker_daemonize ---
+# *(boolean)* Specifies whether the worker should be started as a daemon process. If Synapse is
+# being managed by [systemd](../../systemd-with-workers/), this option must be omitted or set to
+# `false`. Defaults to `false`.
+#
+# Example:
+# worker_daemonize: true
+#
+# --- Individual worker configuration / worker_pid_file ---
+# *(string|null)* When running a worker as a daemon, we need a place to store the
+# [PID](https://en.wikipedia.org/wiki/Process_identifier) of the worker. This option defines the
+# location of that "pid file". This option is required if `worker_daemonize` is `true` and ignored
+# otherwise. See also the [`pid_file` option](#pid_file) option for the main Synapse process.
+# Defaults to `null`.
+#
+# Example:
+# worker_pid_file: DATADIR/generic_worker1.pid
+#
+# --- Individual worker configuration / worker_log_config ---
+# *(string|null)* This option specifies a yaml python logging config file as described
+# [here](https://docs.python.org/3/library/logging.config.html#configuration-dictionary-schema).
+# See also the [`log_config` option](#log_config) option for the main Synapse process. Defaults to
+# `null`.
+#
+# Example:
+# worker_log_config: /etc/matrix-synapse/generic-worker-log.yaml
+#
+# ======================================================================
+# Background Updates
+# ======================================================================
+#
+# --- Background Updates / background_updates ---
+# *(object)* Background updates are database updates that are run in the background in batches.
+# The duration, minimum batch size, default batch size, whether to sleep between batches and if
+# so, how long to sleep can all be configured. This is helpful to speed up or slow down the
+# updates. This setting has the following sub-options:
+#
+# Example:
+# background_updates:
+#  background_update_duration_ms: 500
+#  sleep_enabled: false
+#  sleep_duration_ms: 300
+#  min_batch_size: 10
+#  default_batch_size: 50
+#
+# ======================================================================
+# Auto Accept Invites
+# ======================================================================
+#
+# --- Auto Accept Invites / auto_accept_invites ---
+# *(object)* Automatically accepting invites controls whether users are presented with an invite
+# request or if they are instead automatically joined to a room when receiving an invite. Set the
+# `enabled` sub-option to true to enable auto-accepting invites. NOTE: Care should be taken not to
+# enable this setting if the `synapse_auto_accept_invite` module is enabled and installed. The two
+# modules will compete to perform the same task and may result in undesired behaviour. For
+# example, multiple join events could be generated from a single invite. This setting has the
+# following sub-options:
+#
+# Example:
+# auto_accept_invites:
+#  enabled: true
+#  only_for_direct_messages: true
+#  only_from_local_users: true
+#  worker_to_run_on: worker_1
