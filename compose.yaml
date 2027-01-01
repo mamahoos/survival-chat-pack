@@ -1,0 +1,88 @@
+# survival-chat-pack — Element Web + Synapse
+# Images: matrixdotorg/synapse:v1.167.1  |  vectorim/element-web:v1.12.38
+# Reverse proxy: join infra_proxy_net, origin HTTP :80 (Traefik entrypoint web).
+# Database: join infra_db_net, talk to container infra-postgres.
+#
+# Sources:
+#   https://hub.docker.com/r/matrixdotorg/synapse
+#   https://element-hq.github.io/synapse/latest/reverse_proxy.html
+#   https://github.com/element-hq/element-web/blob/v1.12.38/docs/install.md
+
+services:
+  synapse:
+    image: matrixdotorg/synapse:${SYNAPSE_VERSION:-v1.167.1}
+    container_name: survival-synapse
+    restart: unless-stopped
+    environment:
+      SYNAPSE_CONFIG_PATH: /data/homeserver.yaml
+      TZ: ${TZ:-UTC}
+      UID: "991"
+      GID: "991"
+    volumes:
+      - synapse-data:/data
+      - ./synapse/runtime/homeserver.yaml:/data/homeserver.yaml:ro
+      - ./synapse/log.config:/data/log.config:ro
+    networks:
+      - infra_proxy_net
+      - infra_db_net
+    labels:
+      - traefik.enable=true
+      # Official reverse-proxy paths: /_matrix and /_synapse/client only.
+      # Do not expose /_synapse/admin on the public entrypoint.
+      - traefik.http.routers.synapse.rule=Host(`${MATRIX_HOST:-matrix.example.com}`) && (PathPrefix(`/_matrix`) || PathPrefix(`/_synapse/client`))
+      - traefik.http.routers.synapse.entrypoints=web
+      - traefik.http.routers.synapse.middlewares=survival-https-proto
+      - traefik.http.routers.synapse.service=synapse
+      - traefik.http.services.synapse.loadbalancer.server.port=8008
+      - traefik.http.middlewares.survival-https-proto.headers.customrequestheaders.X-Forwarded-Proto=https
+    healthcheck:
+      test: ["CMD", "curl", "-fSs", "http://localhost:8008/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  element:
+    image: vectorim/element-web:${ELEMENT_VERSION:-v1.12.38}
+    container_name: survival-element
+    restart: unless-stopped
+    environment:
+      ELEMENT_WEB_PORT: "8080"
+      TZ: ${TZ:-UTC}
+    volumes:
+      - ./element/runtime/config.json:/app/config.json:ro
+      - ./element/runtime/client.json:/app/.well-known/matrix/client:ro
+      - ./element/runtime/server.json:/app/.well-known/matrix/server:ro
+    networks:
+      - infra_proxy_net
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.element.rule=Host(`${CHAT_HOST:-chat.example.com}`)
+      - traefik.http.routers.element.entrypoints=web
+      - traefik.http.routers.element.middlewares=survival-https-proto
+      - traefik.http.middlewares.survival-https-proto.headers.customrequestheaders.X-Forwarded-Proto=https
+      - traefik.http.routers.element.service=element
+      - traefik.http.services.element.loadbalancer.server.port=8080
+      - traefik.http.routers.wellknown.rule=(Host(`${CHAT_HOST:-chat.example.com}`) || Host(`${MATRIX_HOST:-matrix.example.com}`)) && PathPrefix(`/.well-known/matrix`)
+      - traefik.http.routers.wellknown.entrypoints=web
+      - traefik.http.routers.wellknown.middlewares=survival-https-proto,survival-wellknown-cors
+      - traefik.http.routers.wellknown.service=element
+      - traefik.http.routers.wellknown.priority=20
+      - traefik.http.middlewares.survival-wellknown-cors.headers.accesscontrolalloworiginlist=*
+      - traefik.http.middlewares.survival-wellknown-cors.headers.accesscontrolallowmethods=GET,OPTIONS
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+networks:
+  infra_proxy_net:
+    external: true
+  infra_db_net:
+    external: true
+
+volumes:
+  synapse-data:
+    name: survival_synapse_data

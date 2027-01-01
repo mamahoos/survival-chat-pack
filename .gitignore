@@ -1,0 +1,20 @@
+# Environment and rendered secrets
+.env
+synapse/runtime/*
+!synapse/runtime/.gitkeep
+element/runtime/*
+!element/runtime/.gitkeep
+
+# Media / signing-key backups produced by scripts
+backups/**/*.tar
+backups/**/*.tgz
+backups/**/*.dump
+!backups/.gitkeep
+
+# OS/editor
+.DS_Store
+.idea/
+.vscode/
+
+# Graphify
+graphify-out/
