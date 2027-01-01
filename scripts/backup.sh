@@ -16,12 +16,13 @@ main() {
   dest="$ROOT_DIR/backups"
   mkdir -p "$dest"
 
-  if [[ -x "$ROOT_DIR/../infra-postgres/scripts/backup.sh" ]]; then
-    printf 'database dump via infra-postgres...\n'
-    (cd "$ROOT_DIR/../infra-postgres" && ./scripts/backup.sh "$SYNAPSE_DB_NAME")
+  local pg_root
+  if pg_root="$(infra_postgres_root)"; then
+    printf 'database dump via %s...\n' "$pg_root"
+    (cd "$pg_root" && ./scripts/backup.sh "$SYNAPSE_DB_NAME")
   else
-    _lib_error "infra-postgres/scripts/backup.sh not found at ../infra-postgres"
-    _lib_error "run it from that repo: ./scripts/backup.sh $SYNAPSE_DB_NAME"
+    _lib_error "infra-postgres scripts not found (expected infra/postgres submodule or ../infra-postgres)"
+    exit 1
   fi
 
   media_tar="$dest/media_${ts}.tgz"

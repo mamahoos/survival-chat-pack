@@ -28,13 +28,14 @@ main() {
   load_env
   require_compose
 
-  if [[ ! -x "$ROOT_DIR/../infra-postgres/scripts/restore.sh" ]]; then
-    _lib_error "infra-postgres/scripts/restore.sh not found"
+  local pg_root
+  if ! pg_root="$(infra_postgres_root)"; then
+    _lib_error "infra-postgres scripts not found (expected infra/postgres submodule or ../infra-postgres)"
     exit 1
   fi
 
   printf 'WARNING: restore replaces objects in database %s\n' "$SYNAPSE_DB_NAME"
-  (cd "$ROOT_DIR/../infra-postgres" && ./scripts/restore.sh "$dump" "$SYNAPSE_DB_NAME")
+  (cd "$pg_root" && ./scripts/restore.sh "$dump" "$SYNAPSE_DB_NAME")
 
   if [[ -n "$media" ]]; then
     local media_path="$media"

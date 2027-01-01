@@ -84,3 +84,16 @@ strip_trailing_slash() {
   s="${s%/}"
   printf '%s' "$s"
 }
+
+# Prefer the in-repo submodule; fall back to a sibling clone.
+infra_postgres_root() {
+  if [[ -x "$ROOT_DIR/infra/postgres/scripts/backup.sh" ]]; then
+    printf '%s\n' "$ROOT_DIR/infra/postgres"
+    return 0
+  fi
+  if [[ -x "$ROOT_DIR/../infra-postgres/scripts/backup.sh" ]]; then
+    printf '%s\n' "$ROOT_DIR/../infra-postgres"
+    return 0
+  fi
+  return 1
+}
